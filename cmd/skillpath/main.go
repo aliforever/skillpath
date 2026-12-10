@@ -60,14 +60,18 @@ func parseFlags(args []string, stderr io.Writer) (config, error) {
 	return cfg, nil
 }
 
+// maxAdvisorTimeout keeps the wait for the model within what a learner
+// would sit through, and the server's write timeout within range.
+const maxAdvisorTimeout = 5 * time.Minute
+
 // newAdvisor builds the advisor the flags ask for.
 func newAdvisor(cfg config, logger *slog.Logger) (*advisor.Service, error) {
 	fault, err := advisor.ParseFault(cfg.demoFault)
 	if err != nil {
 		return nil, fmt.Errorf("-demo-fault: %w", err)
 	}
-	if cfg.advisorTimeout <= 0 {
-		return nil, errors.New("-advisor-timeout must be positive")
+	if cfg.advisorTimeout <= 0 || cfg.advisorTimeout > maxAdvisorTimeout {
+		return nil, fmt.Errorf("-advisor-timeout must be positive and at most %v", maxAdvisorTimeout)
 	}
 
 	var model advisor.Proposer

@@ -25,7 +25,7 @@ The path, the gap analysis and progress tracking work with nothing else installe
 | `-advisor` | `claude` | `claude` asks the local CLI; `off` uses built-in exercises only. |
 | `-claude-bin` | `claude` | Name or path of the claude executable. |
 | `-model` | `haiku` | Model the advisor asks. |
-| `-advisor-timeout` | `20s` | How long the advisor may take before the built-in exercise is shown. |
+| `-advisor-timeout` | `20s` | How long the advisor may take before the built-in exercise is shown. At most `5m`. |
 | `-demo-fault` | none | Make one advisor call fail, as `call:kind`. `2:timeout` fails the second call. |
 
 ## The five capabilities
@@ -35,7 +35,7 @@ The path, the gap analysis and progress tracking work with nothing else installe
 | Skill profile | Card 1: skills, levels with fixed meanings, experience in your words. Card 2: the goal (a role, a project or a new stack). |
 | Gap analysis | Card 3: each skill the goal needs against your level. It starts from the organisers' skill graph; add catalog skills or your own, or remove any. Exercises you are already past are listed as skipped. |
 | Learning path | Card 4: ordered steps with minutes, a finish line each, and what a waiting step waits for. |
-| Progress check | Mark a step done to see the next one. "Progress and changes" lists every change to the path, and finished work comes back if a removed skill returns. |
+| Progress check | Mark a step done to see the next one. "Progress and changes" lists the latest 20 changes to the path, and finished work comes back if a removed skill returns. |
 | Agent feature | Card 5: say what you want from your next session. The model picks one of the ready steps and rewrites the exercise for you; nothing changes until you apply it. |
 
 ## When the model call fails
@@ -60,7 +60,7 @@ Built and tested with Go 1.27.0 on Windows 11 and Claude Code 2.1.341.
 
 ## How it was built
 
-With coding agents: Claude Code wrote the code, and Codex reviewed the design read-only. [CLAUDE.md](CLAUDE.md) holds the agent instructions, [.worklog/README.md](.worklog/README.md) the decisions, and [.worklog/sessions](.worklog/sessions) the session log with paths, emails and IDs removed.
+With coding agents: Claude Code wrote the code; Codex reviewed the design and later tested the result independently (its tests are the `review_*_test.go` files). [CLAUDE.md](CLAUDE.md) holds the agent instructions, [.worklog/README.md](.worklog/README.md) the decisions, and [.worklog/sessions](.worklog/sessions) the session log with paths, emails and IDs removed.
 
 ## Layout
 
