@@ -1,0 +1,216 @@
+{
+  "templates": [
+    {
+      "key": "go-api-sqlite",
+      "kind": "project",
+      "title": "Build a Go API backed by SQLite",
+      "summary": "A small task API: Go handlers in front of a SQLite file.",
+      "requirements": [
+        {"skill": "Golang", "target": 2, "why": "The service is written in Go."},
+        {"skill": "REST API", "target": 2, "why": "Clients need predictable routes, status codes and errors."},
+        {"skill": "SQLite", "target": 2, "why": "Tasks are stored in a SQLite file."}
+      ]
+    },
+    {
+      "key": "go-backend-developer",
+      "kind": "role",
+      "title": "Go backend developer",
+      "summary": "Own a Go service from handler to database to deployment.",
+      "requirements": [
+        {"skill": "Golang", "target": 3, "why": "You debug and review Go, not only write it."},
+        {"skill": "REST API", "target": 2, "why": "Most backend work is exposed over HTTP."},
+        {"skill": "SQL", "target": 2, "why": "You design tables and read query plans."},
+        {"skill": "PostgreSQL", "target": 1, "why": "It is the most common database behind Go services."},
+        {"skill": "Docker", "target": 1, "why": "Services ship as container images."},
+        {"skill": "Git", "target": 2, "why": "Your changes have to be reviewable."}
+      ]
+    },
+    {
+      "key": "switch-to-go",
+      "kind": "stack",
+      "title": "Switch to Go",
+      "summary": "Carry what you know from another language into Go.",
+      "requirements": [
+        {"skill": "Golang", "target": 2, "why": "The goal is to build in Go without a guide."}
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "key": "go.basics.port-a-function.v1",
+      "skill": "Golang",
+      "reaches": 1,
+      "title": "Port a function you know to Go",
+      "objective": "Read and write basic Go: a package, a function, a slice and a table test.",
+      "task": "Take a small pure function you have written in another language, such as a slug maker or a price rounder. Rewrite it in Go in its own package and cover it with a table-driven test.",
+      "done_when": "go test passes with at least three cases and gofmt changes nothing.",
+      "minutes": 20,
+      "needs": []
+    },
+    {
+      "key": "go.errors.return-and-wrap.v1",
+      "skill": "Golang",
+      "reaches": 1,
+      "title": "Return and wrap an error",
+      "objective": "Treat errors as values instead of exceptions.",
+      "task": "Make your ported function reject one kind of bad input by returning an error. Wrap it with %w where you call it, and check for it in a test with errors.Is.",
+      "done_when": "A test proves the wrapped error is still recognised by errors.Is.",
+      "minutes": 15,
+      "needs": ["go.basics.port-a-function.v1"]
+    },
+    {
+      "key": "go.http.fixed-json.v1",
+      "skill": "Golang",
+      "reaches": 1,
+      "title": "Serve an in-memory endpoint",
+      "objective": "Answer an HTTP request with JSON using only the standard library.",
+      "task": "Write a server with one route, GET /tasks, that returns a fixed list of two tasks as JSON. Use http.NewServeMux and encoding/json.",
+      "done_when": "A request to /tasks returns status 200 and a JSON array.",
+      "minutes": 20,
+      "needs": ["go.basics.port-a-function.v1"]
+    },
+    {
+      "key": "go.http.test-a-handler.v1",
+      "skill": "Golang",
+      "reaches": 2,
+      "title": "Test a handler without a network",
+      "objective": "Exercise HTTP handlers in memory.",
+      "task": "Test your /tasks handler with httptest.NewRecorder. Use one table for a successful GET and for a POST that must be refused with 405.",
+      "done_when": "go test passes and the server is never started in the test.",
+      "minutes": 20,
+      "needs": ["go.http.fixed-json.v1"]
+    },
+    {
+      "key": "go.http.accept-json.v1",
+      "skill": "Golang",
+      "reaches": 2,
+      "title": "Accept and validate a JSON body",
+      "objective": "Decode untrusted input safely.",
+      "task": "Add POST /tasks. Limit the body with http.MaxBytesReader, reject unknown fields, and answer 400 with a reason when the title is empty. Keep created tasks in memory behind a mutex.",
+      "done_when": "A valid POST returns 201, and an empty title, an unknown field and an oversized body each return 400.",
+      "minutes": 25,
+      "needs": ["go.http.fixed-json.v1"]
+    },
+    {
+      "key": "go.context.stop-slow-work.v1",
+      "skill": "Golang",
+      "reaches": 3,
+      "title": "Stop work when the caller leaves",
+      "objective": "Use context cancellation to bound work.",
+      "task": "Add a handler that does slow work in a loop. Make it return as soon as the request context is cancelled, and prove it with a test that cancels the context halfway.",
+      "done_when": "The test finishes well before the slow work would have, and go test -race is clean.",
+      "minutes": 30,
+      "needs": ["go.http.test-a-handler.v1"]
+    },
+    {
+      "key": "rest.design.resource-table.v1",
+      "skill": "REST API",
+      "reaches": 1,
+      "title": "Sketch the tasks resource",
+      "objective": "Decide routes, methods and status codes before writing handlers.",
+      "task": "Write a table for a tasks API: list, create, fetch one and delete. For each give the method, the path, the success status and the status for a missing task or an invalid body.",
+      "done_when": "The table covers all four operations and every failure has a status code.",
+      "minutes": 15,
+      "needs": []
+    },
+    {
+      "key": "rest.errors.one-shape.v1",
+      "skill": "REST API",
+      "reaches": 2,
+      "title": "Give every error the same shape",
+      "objective": "Make failures as predictable for clients as successes.",
+      "task": "Choose one JSON shape for errors, with a stable code and a message for people. Write down the body your API returns for a missing task, an invalid body and an unsupported method.",
+      "done_when": "All three examples use the same fields and a client could branch on the code alone.",
+      "minutes": 20,
+      "needs": ["rest.design.resource-table.v1"]
+    },
+    {
+      "key": "sql.query.filter-and-sort.v1",
+      "skill": "SQL",
+      "reaches": 1,
+      "title": "Query a table by hand",
+      "objective": "Write the four basic statements without an ORM.",
+      "task": "Create a tasks table, insert five rows, mark two as done with an update, then select the open tasks ordered by due date.",
+      "done_when": "The final select returns the three open tasks in date order.",
+      "minutes": 20,
+      "needs": []
+    },
+    {
+      "key": "sql.schema.reject-bad-rows.v1",
+      "skill": "SQL",
+      "reaches": 2,
+      "title": "Let the schema reject bad rows",
+      "objective": "Put the rules in the table instead of the application.",
+      "task": "Add NOT NULL, a CHECK on the status column and a UNIQUE constraint to your tasks table. Try one insert that breaks each rule.",
+      "done_when": "Each of the three bad inserts fails with a constraint error.",
+      "minutes": 25,
+      "needs": ["sql.query.filter-and-sort.v1"]
+    },
+    {
+      "key": "sqlite.table.create-and-query.v1",
+      "skill": "SQLite",
+      "reaches": 1,
+      "title": "Create and query a SQLite table",
+      "objective": "Work with a database that is a single file.",
+      "task": "Create a tasks table in a SQLite file, insert two rows and select them back. Close everything, open the file again and run the select once more.",
+      "done_when": "The rows are still there after reopening the file.",
+      "minutes": 20,
+      "needs": []
+    },
+    {
+      "key": "sqlite.go.persist-a-task.v1",
+      "skill": "SQLite",
+      "reaches": 2,
+      "title": "Persist a task from your endpoint",
+      "objective": "Connect a Go handler to SQLite through database/sql.",
+      "task": "Replace the fixed list behind GET /tasks with rows read from SQLite, and make POST /tasks insert a row. Use a pure-Go driver and pass the request context to every query.",
+      "done_when": "A task created with POST is still returned by GET after you restart the server.",
+      "minutes": 30,
+      "needs": ["go.http.fixed-json.v1", "sqlite.table.create-and-query.v1"]
+    },
+    {
+      "key": "postgres.local.run-and-connect.v1",
+      "skill": "PostgreSQL",
+      "reaches": 1,
+      "title": "Run PostgreSQL locally and connect",
+      "objective": "Get from nothing to a query against a real server.",
+      "task": "Start PostgreSQL locally, in a container or installed. Connect with psql, create a tasks table, insert a row and describe the table.",
+      "done_when": "You can reconnect and select the row you inserted.",
+      "minutes": 25,
+      "needs": []
+    },
+    {
+      "key": "docker.image.small-service.v1",
+      "skill": "Docker",
+      "reaches": 1,
+      "title": "Package a service in a small image",
+      "objective": "Build and run a container image for a compiled service.",
+      "task": "Write a multi-stage Dockerfile that compiles a small HTTP service in one stage and copies only the binary into the final stage. Run the image and call the service.",
+      "done_when": "The container answers a request and the final image holds no compiler.",
+      "minutes": 25,
+      "needs": []
+    },
+    {
+      "key": "git.branch.ship-a-change.v1",
+      "skill": "Git",
+      "reaches": 1,
+      "title": "Ship a change on a branch",
+      "objective": "Keep work in progress off the main branch.",
+      "task": "Create a branch, make two commits that each do one thing, and merge the branch back. Write each commit subject as an instruction, such as \"Add task list endpoint\".",
+      "done_when": "git log shows both commits on main with subjects that explain themselves.",
+      "minutes": 15,
+      "needs": []
+    },
+    {
+      "key": "git.history.split-a-change.v1",
+      "skill": "Git",
+      "reaches": 2,
+      "title": "Split a messy change into reviewable commits",
+      "objective": "Shape history for the reviewer.",
+      "task": "Make three unrelated edits in one file without committing. Then stage them piece by piece with git add -p and commit them as three separate commits.",
+      "done_when": "Each of the three commits contains exactly one of the edits.",
+      "minutes": 20,
+      "needs": ["git.branch.ship-a-change.v1"]
+    }
+  ]
+}

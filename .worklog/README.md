@@ -54,5 +54,29 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the third. Parent links feed breadcrumbs only. Free-text goals are matched against whole skill names and a short alias list, and the result is a suggestion the learner confirms.
 - **Why:** the graph files Kotlin under Android and RabbitMQ under DevOps, so parent-as-prerequisite would tell a backend developer to learn Android first. Model-invented prerequisites would make the order depend on a call that can fail. Trade-off: hand-written exercises cover few skills; the rest get a generic exercise.
 - **Agent's role:** Claude Code's first draft used parents as prerequisites. Codex's review pointed at the Kotlin and RabbitMQ edges and I overruled the draft. Writing the matcher test also exposed that "Design a REST API" matched the Design skill, so that one name is excluded from matching.
+- **Commits:** `cb0ef2e`
+- **Looking back:**
+
+### D4. Skip what the learner knows instead of discounting time
+
+- **When:** day 1
+- **Area:** domain model
+- **Context:** the brief asks for a tool that tells you what to skip because you know it from another language, and for durations on the path.
+- **Options considered:** shorten every estimate by a percentage when a related skill is known; raise the learner's level automatically when a step is ticked; give each exercise the level it reaches, skip it outright when the learner is already there, and leave levels to the learner.
+- **Choice:** the third. Levels have four anchored values. An exercise at or below the assessed level is listed as skipped with the reason. Estimates are fixed per exercise and capped at 60 minutes. Skills without authored exercises get one generic exercise per missing level, with a concrete finish line.
+- **Why:** a "35% faster" figure would be invented precision, and one ticked box does not prove independent ability. Trade-off: the plan cannot express "this takes you less time", only "you do not need this".
+- **Agent's role:** Claude Code proposed sibling-based discounts. Codex called them invented precision and I agreed. I asked Claude Code to write the sixteen exercises with observable finish lines and reviewed the wording.
+- **Commits:**
+- **Looking back:**
+
+### D5. Stable step keys and one deterministic ordering rule
+
+- **When:** day 1
+- **Area:** domain model, data
+- **Context:** the path changes when the goal changes or the learner promotes a step. Finished work must survive that, and the same input must always give the same path.
+- **Options considered:** identify steps by position in the path; identify them by generated IDs per plan; give each exercise a permanent key such as `go.http.fixed-json.v1` and derive order from one rule.
+- **Choice:** permanent keys. Order is a single generic function: among the steps whose prerequisites are finished, take the earliest in preference order, where preference is promoted steps (with their open prerequisites) and then library order. A prerequisite outside the plan counts as satisfied.
+- **Why:** completion records keyed by position break on the first reorder. One rule keeps promotion, skipping and removal consistent, and it is the same function that rejects cyclic prerequisites at startup. Trade-off: rewording an exercise's objective means minting a new key by hand.
+- **Agent's role:** Claude Code wrote the ordering and the tests. While writing the promotion test it found that promoting a blocked step left its prerequisites behind, and changed promotion to bring them forward.
 - **Commits:**
 - **Looking back:**

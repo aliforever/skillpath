@@ -6,3 +6,8 @@ import _ "embed"
 //
 //go:embed data/skills.json
 var skillsJSON []byte
+
+// libraryJSON holds the authored exercises and goal templates.
+//
+//go:embed data/library.json
+var libraryJSON []byte
