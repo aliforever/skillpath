@@ -140,3 +140,6 @@ form[aria-busy="true"] textarea { opacity: 0.6; }
 .diff.remove { color: var(--bad); }
 .suggest { margin: 0.5rem 0; }
 .hint { margin: 0.4rem 0 0.7rem; font-size: 0.86rem; color: var(--muted); }
+
+/* The default button of a form with two actions: pressed by Enter, never seen. */
+.default-submit { position: absolute; left: -9999px; width: 1px; height: 1px; padding: 0; border: 0; }

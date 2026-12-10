@@ -32,9 +32,6 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) createProfile(w http.ResponseWriter, r *http.Request) error {
-	if err := r.ParseForm(); err != nil {
-		return err
-	}
 	snap, err := s.store.Create(r.Context(), r.PostForm.Get("label"))
 	if err != nil {
 		return err
@@ -120,9 +117,6 @@ func (s *Server) askAdvice(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := r.ParseForm(); err != nil {
-		return err
-	}
 	message, err := decodeMessage(r.PostForm)
 	if err != nil {
 		return err
@@ -168,9 +162,6 @@ func (s *Server) applyAdvice(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := r.ParseForm(); err != nil {
-		return err
-	}
 	item, ok := s.pending.take(r.PostForm.Get("token"), id)
 	if !ok {
 		return errExpired
@@ -186,9 +177,6 @@ func (s *Server) applyAdvice(w http.ResponseWriter, r *http.Request) error {
 // against.
 func editTarget(r *http.Request) (id, version int64, err error) {
 	if id, err = profileID(r); err != nil {
-		return 0, 0, err
-	}
-	if err = r.ParseForm(); err != nil {
 		return 0, 0, err
 	}
 	if version, err = formVersion(r.PostForm); err != nil {
@@ -216,17 +204,20 @@ func (s *Server) createDemo(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("demo template %q is missing from the library", demoTemplate)
 	}
 
-	snap, err := s.store.Create(ctx, "Sam (demo)")
-	if err != nil {
-		return err
-	}
-	edit := store.ProfileEdit{Label: snap.Profile.Label, SessionMinutes: 20}
+	// Everything that can be wrong with the fixture is checked before the
+	// profile is created, so a failure leaves nothing behind.
+	edit := store.ProfileEdit{Label: "Sam (demo)", SessionMinutes: 20}
 	for _, d := range demoSkills {
 		skill, ok := s.lib.Catalog().ByName(d.skill)
 		if !ok {
 			return fmt.Errorf("demo skill %q is missing from the catalog", d.skill)
 		}
 		edit.Assessments = append(edit.Assessments, learning.Assessment{Skill: skill.ID, Level: d.level, Experience: d.note})
+	}
+
+	snap, err := s.store.Create(ctx, edit.Label)
+	if err != nil {
+		return err
 	}
 	if snap, err = s.store.SaveProfile(ctx, snap.Profile.ID, snap.Profile.Version, edit); err != nil {
 		return err

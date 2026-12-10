@@ -74,7 +74,9 @@ func (s *Server) decodeGoalEdit(form url.Values) (store.GoalEdit, error) {
 		Template: form.Get("template"),
 	}}
 
-	if form.Get("action") == actionUseTemplate {
+	switch form.Get("action") {
+	case actionSave:
+	case actionUseTemplate:
 		tpl, ok := s.lib.Template(form.Get("template_choice"))
 		if !ok {
 			return store.GoalEdit{}, &store.FieldError{Field: "template", Problem: "must be chosen first"}
@@ -88,6 +90,10 @@ func (s *Server) decodeGoalEdit(form url.Values) (store.GoalEdit, error) {
 			edit.Requirements = append(edit.Requirements, learning.Requirement{Skill: r.Skill, Target: r.Target})
 		}
 		return edit, nil
+	default:
+		// An unknown button must not fall through to Save, which would
+		// replace the requirements with whatever the form happened to carry.
+		return store.GoalEdit{}, &store.FieldError{Field: "form", Problem: "has an unknown action"}
 	}
 
 	var err error

@@ -107,11 +107,23 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 // response only on success; every failure is turned into a response here.
 func (s *Server) handle(fn func(http.ResponseWriter, *http.Request) error) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The form is read here, before any handler acts, so that an
+		// oversized or malformed body is refused even by an action
+		// that takes no fields.
+		if r.Method == http.MethodPost {
+			if err := r.ParseForm(); err != nil {
+				s.fail(w, r, fmt.Errorf("%w: %w", errBadForm, err))
+				return
+			}
+		}
 		if err := fn(w, r); err != nil {
 			s.fail(w, r, err)
 		}
 	})
 }
+
+// errBadForm reports a request body that could not be read as a form.
+var errBadForm = errors.New("unreadable form")
 
 // errExpired reports an advisor suggestion that can no longer be applied.
 var errExpired = errors.New("suggestion expired")
@@ -149,6 +161,8 @@ func describe(err error) (int, string) {
 		return http.StatusBadRequest, "Not saved: the form named a skill or level that does not exist."
 	case errors.As(err, &tooLarge):
 		return http.StatusRequestEntityTooLarge, "Not saved: the form was too large."
+	case errors.Is(err, errBadForm):
+		return http.StatusBadRequest, "Not saved: the form could not be read."
 	case errors.Is(err, store.ErrNotFound):
 		return http.StatusNotFound, "There is no such profile."
 	case errors.Is(err, store.ErrConflict):
