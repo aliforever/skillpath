@@ -42,5 +42,17 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the CLI, called with `--json-schema`, no tools, no MCP servers, no settings and no session persistence. The answer is read from the `structured_output` field of the result envelope.
 - **Why:** no key to manage or leak, and the schema is enforced before the answer reaches Go. Trade-offs: a subprocess per call, about two to three seconds of latency, and anyone who wants live advice needs the CLI installed and signed in. The service must therefore work fully without it.
 - **Agent's role:** Claude Code first proposed an API key. I asked why a key was needed and steered it to the subscription login. It then ran two spike calls: one success, and one forced failure with an unknown model. The failure taught us that the CLI exits 1 and still prints an envelope with `is_error: true` and `subtype: "success"`, so the decoder trusts `is_error` and ignores `subtype`. The sanitised envelopes are the test fixtures.
+- **Commits:** `e337ee0`
+- **Looking back:**
+
+### D3. The skill graph is for browsing; prerequisites are authored between exercises
+
+- **When:** day 1
+- **Area:** data, domain model
+- **Context:** `skills.json` has 100 nodes with only a name and a parent. The gap analysis must start from it, and a path needs an order.
+- **Options considered:** treat a parent as a prerequisite of its children; ask the model to invent prerequisites at run time; use the graph only to name, browse and match skills, and write prerequisites by hand between concrete exercises.
+- **Choice:** the third. Parent links feed breadcrumbs only. Free-text goals are matched against whole skill names and a short alias list, and the result is a suggestion the learner confirms.
+- **Why:** the graph files Kotlin under Android and RabbitMQ under DevOps, so parent-as-prerequisite would tell a backend developer to learn Android first. Model-invented prerequisites would make the order depend on a call that can fail. Trade-off: hand-written exercises cover few skills; the rest get a generic exercise.
+- **Agent's role:** Claude Code's first draft used parents as prerequisites. Codex's review pointed at the Kotlin and RabbitMQ edges and I overruled the draft. Writing the matcher test also exposed that "Design a REST API" matched the Design skill, so that one name is excluded from matching.
 - **Commits:**
 - **Looking back:**
