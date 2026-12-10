@@ -179,9 +179,14 @@ func (c *Catalog) Skill(id SkillID) (Skill, bool) {
 	return s, ok
 }
 
-// ByName returns the skill with the given name, ignoring case.
+// ByName returns the skill with the given name or alias, ignoring case
+// except for the aliases that depend on it, such as "Go".
 func (c *Catalog) ByName(name string) (Skill, bool) {
-	id, ok := c.phrases[strings.ToLower(strings.TrimSpace(name))]
+	name = strings.TrimSpace(name)
+	id, ok := c.exact[name]
+	if !ok {
+		id, ok = c.phrases[strings.ToLower(name)]
+	}
 	if !ok {
 		return Skill{}, false
 	}

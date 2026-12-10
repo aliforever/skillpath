@@ -120,6 +120,7 @@ func (l *Library) Build(in PlanInput) (Plan, error) {
 	// default study order is the one the author intended.
 	var steps []Step
 	for _, ex := range l.exercises {
+		ex.Needs = slices.Clone(ex.Needs) // the plan owns its copy
 		g, required := want[ex.Skill]
 		switch {
 		case !required || ex.Reaches > g.Want:

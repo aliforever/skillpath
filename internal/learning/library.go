@@ -239,7 +239,21 @@ func blank(fields ...string) bool {
 func (l *Library) Catalog() *Catalog { return l.catalog }
 
 // Templates iterates over the goal templates in authored order.
-func (l *Library) Templates() iter.Seq[Template] { return slices.Values(l.templates) }
+func (l *Library) Templates() iter.Seq[Template] {
+	return func(yield func(Template) bool) {
+		for _, t := range l.templates {
+			if !yield(t.clone()) {
+				return
+			}
+		}
+	}
+}
+
+// clone returns a copy that shares no memory with the library.
+func (t Template) clone() Template {
+	t.Requirements = slices.Clone(t.Requirements)
+	return t
+}
 
 // Template returns the goal template with the given key.
 func (l *Library) Template(key string) (Template, bool) {
@@ -247,7 +261,7 @@ func (l *Library) Template(key string) (Template, bool) {
 	if i < 0 {
 		return Template{}, false
 	}
-	return l.templates[i], true
+	return l.templates[i].clone(), true
 }
 
 // Exercise returns the authored exercise with the given key.
@@ -256,5 +270,7 @@ func (l *Library) Exercise(key StepKey) (Exercise, bool) {
 	if i < 0 {
 		return Exercise{}, false
 	}
-	return l.exercises[i], true
+	ex := l.exercises[i]
+	ex.Needs = slices.Clone(ex.Needs)
+	return ex, true
 }

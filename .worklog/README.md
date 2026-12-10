@@ -15,7 +15,7 @@ git log --oneline -- .worklog/README.md
 |---|---|
 | Stack you built in | Go |
 | Interface (API, CLI, UI, other) | Server-rendered web UI |
-| Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2); Codex CLI (gpt-6.2-astra) as a read-only design reviewer |
+| Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2); Codex CLI (gpt-6.2-astra) as design reviewer and independent tester |
 | LLM used in the agent feature | Claude Haiku through the local `claude` CLI |
 | Extensions built, if any | Learner-defined skills; undo a completion; revision history with diffs; failure injection flag; demo learner |
 
@@ -127,7 +127,7 @@ git log --oneline -- .worklog/README.md
 - **Why:** the CLI already retries transient API errors, so a second 20-second wait would be spent on failures that mostly cannot succeed (no login, quota, illegal advice). A specific message tells the learner whether to wait, sign in or install. Trade-off: one transient failure costs the learner a click.
 - **Agent's role:** Claude Code captured real envelopes for a wrong model and for a missing login (using an empty config directory, so the real login was untouched) and built the fake-CLI tests by re-running the test binary. I asked for a manual check of Windows process cleanup: a real call cut off at 400 ms returned in 414 ms and the `claude.exe` count was the same before and after.
 - **Commits:** `d136681`, `70bad4b`, `6c0be5a`
-- **Looking back:** same choice. The Windows process check is manual; I would automate it and run the race detector in CI on Linux.
+- **Looking back:** same choice, but killing only the direct child was not enough: D11 found that a grandchild survived. The call now owns its whole process tree.
 
 ### D10. Plain forms, one error path, and suggestions held on the server
 
@@ -141,9 +141,22 @@ git log --oneline -- .worklog/README.md
 - **Commits:** `1c5dc95`
 - **Looking back:** mostly the same. I would keep typed input when a submission is refused, and give the skill table a proper layout below 500 pixels.
 
+### D11. A second agent tests what the first one built
+
+- **When:** day 1
+- **Area:** testing, process
+- **Context:** every test so far was written by the agent that wrote the code, so both shared the same blind spots.
+- **Options considered:** more tests from the same agent; a read-only review; give a second agent a throwaway clone, tell it to break things, and require a failing test for every claim.
+- **Choice:** the third, with Codex as the tester, while Claude Code added randomised tests of its own and ran the race detector under Linux.
+- **Why:** a finding with a failing test cannot be argued with. Codex returned 17. The ones that mattered: accepting "keep this step" quietly undid an earlier promotion; a CLI run that printed an answer and exited with a failure was trusted; an unknown form action was treated as Save; a cancelled call left grandchild processes running; a panic inside a transaction blocked the only connection. All 17 are fixed and its tests are kept as `review_*_test.go`.
+- **Agent's role:** I asked for thorough testing with Codex. Claude Code wrote the brief, checked each finding against the code, and fixed them. It declined one suggestion, recovering from a panic in the model adapter, because a panic is a bug to surface. Its own browser run then found one more that neither agent's tests had: Enter in the goal box pressed "Use template".
+- **Commits:**
+- **Looking back:** I would bring the second agent in after each phase, not at the end. Most findings sat in code written hours earlier.
+
 ## Anything else
 
 - **Timing:** I started after the submission deadline, and built everything in one long session. Every "day 1" above is that session; the commit timestamps show the real order.
 - **How the session ran:** one phase at a time (domain, store, agent feature, interface), with a report and my go-ahead between phases. The scrubbed session log is in `.worklog/sessions/`.
 - **Checked by hand, not by a test:** the pages in a real browser (a scripted run of real clicks and keystrokes in headless Chrome, 60 checks), live model calls, and process cleanup on Windows.
-- **Not done:** the race detector (it needs a C compiler on Windows), a layout for narrow screens, and exercises for most of the 100 skills.
+- **Race detector:** it needs a C compiler on Windows, so the suite runs under it on Linux (WSL) and is clean there.
+- **Not done:** a layout for narrow screens, and exercises for most of the 100 skills.
