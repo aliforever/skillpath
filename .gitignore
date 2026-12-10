@@ -1,0 +1,14 @@
+# Build output
+/skillpath
+/skillpath.exe
+/bin/
+
+# Local data
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Never commit secrets
+.env
+.env.*
