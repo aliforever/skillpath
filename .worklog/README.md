@@ -150,7 +150,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the third, with Codex as the tester, while Claude Code added randomised tests of its own and ran the race detector under Linux.
 - **Why:** a finding with a failing test cannot be argued with. Codex returned 17. The ones that mattered: accepting "keep this step" quietly undid an earlier promotion; a CLI run that printed an answer and exited with a failure was trusted; an unknown form action was treated as Save; a cancelled call left grandchild processes running; a panic inside a transaction blocked the only connection. All 17 are fixed and its tests are kept as `review_*_test.go`.
 - **Agent's role:** I asked for thorough testing with Codex. Claude Code wrote the brief, checked each finding against the code, and fixed them. It declined one suggestion, recovering from a panic in the model adapter, because a panic is a bug to surface. Its own browser run then found one more that neither agent's tests had: Enter in the goal box pressed "Use template".
-- **Commits:**
+- **Commits:** `a409246`, `1071e50`, `a34c081`, `9d66152`, `2e8c64a`, `1598298`
 - **Looking back:** I would bring the second agent in after each phase, not at the end. Most findings sat in code written hours earlier.
 
 ## Anything else
