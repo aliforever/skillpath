@@ -103,7 +103,7 @@ func TestBuildFlagshipPlan(t *testing.T) {
 	for s := range plan.Ready() {
 		ready = append(ready, s.Key)
 	}
-	if want := []StepKey{stepPort, stepTable}; !slices.Equal(ready, want) {
+	if want := []StepKey{stepPort, stepServe, stepTable}; !slices.Equal(ready, want) {
 		t.Errorf("ready = %v, want %v", ready, want)
 	}
 
@@ -203,7 +203,7 @@ func TestBuildPromotion(t *testing.T) {
 		{
 			name:     "blocked step brings its prerequisites along",
 			promoted: []StepKey{stepPersist},
-			want:     []StepKey{stepPort, stepServe, stepTable, stepPersist, stepErrors, stepTest, stepAccept},
+			want:     []StepKey{stepServe, stepTable, stepPersist, stepPort, stepErrors, stepTest, stepAccept},
 		},
 		{
 			name:     "unknown and repeated keys are ignored",

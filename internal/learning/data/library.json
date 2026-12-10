@@ -67,7 +67,7 @@
       "task": "Write a server with one route, GET /tasks, that returns a fixed list of two tasks as JSON. Use http.NewServeMux and encoding/json.",
       "done_when": "A request to /tasks returns status 200 and a JSON array.",
       "minutes": 20,
-      "needs": ["go.basics.port-a-function.v1"]
+      "needs": []
     },
     {
       "key": "go.http.test-a-handler.v1",
