@@ -1,0 +1,25 @@
+{{define "content"}}
+<section class="card narrow">
+  <h1>Learning paths that fit a short session</h1>
+  <p>Tell Skillpath what you know and what you are aiming at. It works out what is missing, what you can skip, and what to do next.</p>
+
+  {{if .Profiles}}
+  <h2>Profiles</h2>
+  <ul class="plain">
+    {{range .Profiles}}
+    <li><a href="/profiles/{{.ID}}">{{.Label}}</a>{{if .GoalText}} <span class="muted">· {{.GoalText}}</span>{{end}}</li>
+    {{end}}
+  </ul>
+  {{end}}
+
+  <h2>Start</h2>
+  <form method="post" action="/profiles" class="row">
+    <label>Your name or a label <input name="label" required maxlength="80" autocomplete="off"></label>
+    <button>Create profile</button>
+  </form>
+  <form method="post" action="/demo">
+    <p class="muted">Or look around first with a made-up TypeScript developer who wants to build a Go API.</p>
+    <button class="secondary">Load the demo learner</button>
+  </form>
+</section>
+{{end}}

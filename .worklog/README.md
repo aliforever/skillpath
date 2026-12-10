@@ -17,7 +17,7 @@ git log --oneline -- .worklog/README.md
 | Interface (API, CLI, UI, other) | Server-rendered web UI |
 | Coding agent(s) and model(s) | Claude Code (Claude Fable 5.2); Codex CLI (gpt-6.2-astra) as a read-only design reviewer |
 | LLM used in the agent feature | Claude Haiku through the local `claude` CLI |
-| Extensions built, if any | None yet |
+| Extensions built, if any | Learner-defined skills; undo a completion; revision history with diffs; failure injection flag; demo learner |
 
 ## Decisions
 
@@ -114,7 +114,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the third. The request lists the ready steps with their keys and the waiting steps with what they wait for. The JSON schema limits the answer's step key to the keys offered, Go validates the answer again, and the learner must click Apply. The built-in answer is computed before the model is asked.
 - **Why:** the model's work is visible (a different step, a reason, an exercise that names what carries over), yet it cannot corrupt the plan, and a failed call costs nothing but the tailoring. Trade-off: the model cannot add steps or skills. Extracting skills from a free-text goal stays with the name matcher.
 - **Agent's role:** Claude Code's draft had two model jobs; Codex argued for one and I chose it. A live trial then showed the flagship question ("an endpoint before standup") could not be granted, because the endpoint exercise needed the function-porting exercise first. I judged that prerequisite too strict and removed it. The prompt is pinned by a golden file.
-- **Commits:**
+- **Commits:** `70bad4b`, `f300edf`
 - **Looking back:**
 
 ### D9. Classify failures from structured fields, never retry automatically, and make failure reproducible
@@ -126,5 +126,17 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the third. Kinds: disabled, not installed, not signed in, busy, rate limited, timeout, unreadable, no answer, invalid advice, provider error. Classification reads the envelope's `is_error`, `api_error`, `api_error_type` and status, never its prose. Output is capped, one call runs at a time, and a deadline kills the process. `-demo-fault=2:timeout` makes the second call fail through the ordinary path and labels it as simulated.
 - **Why:** the CLI already retries transient API errors, so a second 20-second wait would be spent on failures that mostly cannot succeed (no login, quota, illegal advice). A specific message tells the learner whether to wait, sign in or install. Trade-off: one transient failure costs the learner a click.
 - **Agent's role:** Claude Code captured real envelopes for a wrong model and for a missing login (using an empty config directory, so the real login was untouched) and built the fake-CLI tests by re-running the test binary. I asked for a manual check of Windows process cleanup: a real call cut off at 400 ms returned in 414 ms and the `claude.exe` count was the same before and after.
+- **Commits:** `d136681`, `70bad4b`
+- **Looking back:**
+
+### D10. Plain forms, one error path, and suggestions held on the server
+
+- **When:** day 1
+- **Area:** interface
+- **Context:** the UI has to show a model call that takes several seconds, refuse stale or invalid submissions without losing the learner, and never store text the server did not check.
+- **Options considered:** client-side rendering against a JSON API; polling or server-sent events for the model call; plain forms with a synchronous call, redirects after every change, and one function that turns any failure into the current page plus an explanation.
+- **Choice:** the third. Handlers return an error and write only on success. A suggestion is kept in memory under a random token for ten minutes; Apply sends the token, not the text. A few lines of JavaScript add the waiting state; the forms work without it. Cross-origin form posts are refused by the standard library's protection.
+- **Why:** a 20-second ceiling does not justify a job queue. With one error path, a stale click, a blocked step and a bad level all end the same way: status code, reason, and the page as it now is. Trade-off: a failed form submission does not keep what was typed.
+- **Agent's role:** Claude Code built the pages and checked them by screenshot. The automation browser's window was hidden, so it took screenshots with a headless browser instead. The journey test drives the real store and advisor service with a scripted model.
 - **Commits:**
 - **Looking back:**

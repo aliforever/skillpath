@@ -1,0 +1,267 @@
+{{define "content"}}
+{{if .Flash}}<p class="flash{{if .FlashIsError}} error{{end}}" role="status">{{.Flash}}</p>{{end}}
+
+<div class="columns">
+<div class="column">
+
+<section class="card" id="profile">
+  <h2><span class="num">1</span> Skill profile</h2>
+  <form method="post" action="/profiles/{{.ID}}/profile">
+    <input type="hidden" name="version" value="{{.Version}}">
+    <div class="row">
+      <label>Name <input name="label" value="{{.Label}}" required maxlength="80" autocomplete="off"></label>
+      <label>Session length <span class="unit"><input name="session_minutes" type="number" min="0" max="240" value="{{.SessionMinutes}}"> minutes</span></label>
+    </div>
+    <table>
+      <thead><tr><th>Skill</th><th class="level">Level</th><th class="wide">Experience, in your words</th></tr></thead>
+      <tbody>
+      {{range $row := .Skills}}
+      <tr>
+        <td><input type="hidden" name="skill" value="{{$row.ID}}">{{$row.Name}}{{if $row.Required}} <span class="tag">goal</span>{{end}}</td>
+        <td><select name="level" aria-label="Level in {{$row.Name}}">
+          {{range $.Levels}}<option value="{{.Value}}"{{if eq .Value $row.Level}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select></td>
+        <td><input name="experience" value="{{$row.Experience}}" maxlength="300" aria-label="Experience with {{$row.Name}}"></td>
+      </tr>
+      {{end}}
+      <tr class="add">
+        <td><select name="skill" aria-label="Add a skill">
+          <option value="">Add a skill…</option>
+          {{range .Catalog}}<option value="{{.Value}}">{{.Name}}</option>{{end}}
+        </select></td>
+        <td><select name="level" aria-label="Level of the added skill">
+          {{range .Levels}}<option value="{{.Value}}"{{if eq .Value 2}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select></td>
+        <td><input name="experience" maxlength="300" aria-label="Experience with the added skill"></td>
+      </tr>
+      </tbody>
+    </table>
+    <details class="hint"><summary>What the levels mean</summary>
+      <ul class="plain">{{range .Levels}}<li><strong>{{.Name}}:</strong> {{.Anchor}}</li>{{end}}</ul>
+    </details>
+    <button>Save profile</button>
+  </form>
+</section>
+
+<section class="card" id="goal">
+  <h2><span class="num">2</span> Goal</h2>
+  <form method="post" action="/profiles/{{.ID}}/goal">
+    <input type="hidden" name="version" value="{{.Version}}">
+    <input type="hidden" name="template" value="{{.Goal.Template}}">
+    <div class="row">
+      <label>I am aiming at <select name="kind">
+        {{range .Goal.Kinds}}<option value="{{.Value}}"{{if eq .Value $.Goal.Kind}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select></label>
+      <label class="grow">In my words <input name="text" value="{{.Goal.Text}}" maxlength="500" placeholder="Build a Go API backed by SQLite"></label>
+    </div>
+    <div class="row">
+      <label class="grow">Start from a template <select name="template_choice">
+        <option value="">Choose…</option>
+        {{range .Goal.Templates}}<option value="{{.Key}}"{{if eq .Key $.Goal.Template}} selected{{end}}>{{.Title}}: {{.Summary}}</option>{{end}}
+      </select></label>
+      <button class="secondary" name="action" value="use-template">Use template</button>
+    </div>
+
+    <h3>Skills this goal needs</h3>
+    <table>
+      <thead><tr><th>Skill</th><th>Needed level</th><th>Remove</th></tr></thead>
+      <tbody>
+      {{range $req := .Goal.Reqs}}
+      <tr>
+        <td><input type="hidden" name="req_skill" value="{{$req.ID}}">{{$req.Name}}{{if $req.Custom}} <span class="tag">yours</span>{{end}}</td>
+        <td><select name="req_target" aria-label="Needed level in {{$req.Name}}">
+          {{range $.Targets}}<option value="{{.Value}}"{{if eq .Value $req.Target}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select></td>
+        <td><input type="checkbox" name="remove" value="{{$req.ID}}" aria-label="Remove {{$req.Name}}"></td>
+      </tr>
+      {{else}}
+      <tr><td colspan="3" class="muted">Nothing yet. Use a template or add skills below.</td></tr>
+      {{end}}
+      <tr class="add">
+        <td><select name="add_skill" aria-label="Add a skill from the catalog">
+          <option value="">Add from the catalog…</option>
+          {{range .Catalog}}<option value="{{.Value}}">{{.Name}}</option>{{end}}
+        </select></td>
+        <td><select name="add_target" aria-label="Needed level of the catalog skill">
+          {{range .Targets}}<option value="{{.Value}}"{{if eq .Value 2}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select></td>
+        <td></td>
+      </tr>
+      <tr class="add">
+        <td><input name="new_skill" maxlength="60" placeholder="Or name a skill of your own" aria-label="Name a skill of your own"></td>
+        <td><select name="new_target" aria-label="Needed level of your own skill">
+          {{range .Targets}}<option value="{{.Value}}"{{if eq .Value 2}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select></td>
+        <td></td>
+      </tr>
+      </tbody>
+    </table>
+    {{if .Goal.Suggested}}
+    <p class="suggest">Your goal mentions:
+      {{range .Goal.Suggested}}<label class="check"><input type="checkbox" name="suggested" value="{{.Value}}"> {{.Name}}</label>{{end}}
+      <span class="muted">Tick to add.</span>
+    </p>
+    {{end}}
+    <button name="action" value="save">Save goal</button>
+  </form>
+</section>
+
+<section class="card" id="gaps">
+  <h2><span class="num">3</span> Gap analysis</h2>
+  {{if .Gaps}}
+  <table>
+    <thead><tr><th>Skill</th><th>You</th><th>Goal</th><th></th></tr></thead>
+    <tbody>
+    {{range .Gaps}}
+    <tr>
+      <td>{{.Name}}{{if .Group}} <span class="muted small">in {{.Group}}</span>{{end}}{{if .Why}}<div class="muted small">{{.Why}}</div>{{end}}</td>
+      <td>{{.Have}}</td>
+      <td>{{.Want}}</td>
+      <td>{{if .Missing}}<span class="badge gap">gap</span>{{else}}<span class="badge ok">covered</span>{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{if .Skipped}}
+  <h3>Skipped, because you already know it</h3>
+  <ul class="plain small">
+    {{range .Skipped}}<li><s>{{.Title}}</s> <span class="muted">· you are {{.Have}} in {{.Skill}}</span></li>{{end}}
+  </ul>
+  {{end}}
+  {{else}}
+  <p class="muted">Choose a goal to see what is missing.</p>
+  {{end}}
+</section>
+
+</div>
+<div class="column">
+
+<section class="card" id="path">
+  <h2><span class="num">4</span> Learning path</h2>
+  {{if not .Path.HasGoal}}
+  <p class="muted">Your path appears here once the goal has skills.</p>
+  {{else if not .Path.Steps}}
+  <p class="flash">Nothing left to do. You finished {{.Path.DoneCount}} step{{if ne .Path.DoneCount 1}}s{{end}} for this goal.</p>
+  {{else}}
+  <p class="summary">{{len .Path.Steps}} step{{if ne (len .Path.Steps) 1}}s{{end}} left · about {{.Path.RemainingMinutes}} minutes · {{.Path.DoneCount}} done{{if .Path.SessionMinutes}} · sessions of {{.Path.SessionMinutes}} minutes{{end}}</p>
+  <ol class="steps">
+    {{range .Path.Steps}}
+    <li class="step{{if .Next}} next{{end}}{{if not .Ready}} waiting{{end}}">
+      <div class="step-head">
+        <span class="step-title">{{.Title}}</span>
+        <span class="muted">{{.Skill}} · {{.Minutes}} min</span>
+        {{if .Next}}<span class="badge next">do this now</span>{{else if .Ready}}<span class="badge ok">ready</span>{{else}}<span class="badge wait">waiting</span>{{end}}
+        {{if .Tailored}}<span class="badge model">tailored by the advisor</span>{{end}}
+        {{if .Generic}}<span class="badge">generic</span>{{end}}
+      </div>
+      {{if .Ready}}
+      <p class="small muted">Objective: {{.Objective}}</p>
+      <p>{{.Task}}</p>
+      <p class="done-when"><strong>Done when:</strong> {{.DoneWhen}}</p>
+      {{if .Tailored}}<p class="small muted">Advisor: {{.TailorReason}}</p>{{end}}
+      {{if .OverSession}}<p class="small muted">Longer than your {{$.Path.SessionMinutes}}-minute session.</p>{{end}}
+      <form method="post" action="/profiles/{{$.ID}}/complete">
+        <input type="hidden" name="version" value="{{$.Version}}">
+        <input type="hidden" name="step" value="{{.Key}}">
+        <button class="small-button">Mark done</button>
+      </form>
+      {{else}}
+      <p class="small muted">Waits for: {{range $i, $w := .WaitsFor}}{{if $i}}, {{end}}{{$w}}{{end}}</p>
+      {{end}}
+    </li>
+    {{end}}
+  </ol>
+  {{end}}
+</section>
+
+<section class="card" id="advisor">
+  <h2><span class="num">5</span> Advisor</h2>
+  {{with .Advisor.Result}}
+  <div class="advice {{if .FromModel}}from-model{{else}}fallback{{end}}">
+    {{if .FromModel}}
+    <p><span class="badge model">from Claude</span>
+      {{if .Promote}}Do <strong>{{.StepTitle}}</strong> now, ahead of {{.InsteadOf}}.{{else}}Stay on <strong>{{.StepTitle}}</strong>.{{end}}
+      <span class="muted">{{.Minutes}} min</span></p>
+    {{else}}
+    <p class="failure" role="alert">{{.Failure}}{{if .Remedy}} {{.Remedy}}{{end}}</p>
+    <p><span class="badge">built-in exercise</span> Your path still works. Next: <strong>{{.StepTitle}}</strong> <span class="muted">{{.Minutes}} min</span></p>
+    {{end}}
+    <p>{{.Reason}}</p>
+    <p class="small muted">Objective: {{.Objective}}</p>
+    <p>{{.Exercise}}</p>
+    <p class="done-when"><strong>Done when:</strong> {{.DoneWhen}}</p>
+    <div class="row">
+      {{if .FromModel}}
+      <form method="post" action="/profiles/{{$.ID}}/advice/apply">
+        <input type="hidden" name="token" value="{{.Token}}">
+        <button>Apply to my path</button>
+      </form>
+      {{else if .Retryable}}
+      <form method="post" action="/profiles/{{$.ID}}/advice#advisor" class="ask">
+        <input type="hidden" name="message" value="{{$.Advisor.Message}}">
+        <button class="secondary">Try the advisor again</button>
+      </form>
+      {{end}}
+      <a class="button secondary" href="/profiles/{{$.ID}}#path">Dismiss</a>
+    </div>
+  </div>
+  {{end}}
+  {{if .Advisor.CanAsk}}
+  <form method="post" action="/profiles/{{.ID}}/advice#advisor" class="ask">
+    <label>What do you want from your next session?
+      <textarea name="message" rows="3" maxlength="500" placeholder="I've shipped Express middleware. Can I get an endpoint working before standup?">{{.Advisor.Message}}</textarea>
+    </label>
+    <button>Ask the advisor</button>
+    <span class="waiting-note" hidden>Asking the advisor… this can take up to 20 seconds.</span>
+  </form>
+  <p class="small muted">The advisor can pick a different ready step or rewrite the exercise for you. It cannot skip prerequisites, and nothing changes until you apply its suggestion.</p>
+  {{else}}
+  <p class="muted">The advisor has something to say once your path has an open step.</p>
+  {{end}}
+</section>
+
+<section class="card" id="progress">
+  <h2>Progress and changes</h2>
+  {{if .Done}}
+  <h3>Done</h3>
+  <ul class="plain">
+    {{range .Done}}
+    <li class="done-row">✓ {{.Title}} <span class="muted small">{{.When}}</span>
+      <form method="post" action="/profiles/{{$.ID}}/reopen">
+        <input type="hidden" name="version" value="{{$.Version}}">
+        <input type="hidden" name="step" value="{{.Key}}">
+        <button class="link">reopen</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+  {{if .Earlier}}
+  <h3>Done earlier, not part of the current goal</h3>
+  <ul class="plain small">
+    {{range .Earlier}}<li>✓ {{.Title}} <span class="muted">{{.When}} · counts again if the goal needs it</span></li>{{end}}
+  </ul>
+  {{end}}
+  {{if .Revision}}
+  <h3>How the path changed</h3>
+  <ul class="plain revisions">
+    {{range .Revision}}
+    <li><span class="muted small">{{.When}}</span> <strong>{{.Reason}}</strong> <span class="muted small">· {{.Remaining}} min left</span>
+      <div class="small">
+        {{if .Added}}<span class="diff add">+ {{range $i, $t := .Added}}{{if $i}}, {{end}}{{$t}}{{end}}</span>{{end}}
+        {{if .Removed}}<span class="diff remove">− {{range $i, $t := .Removed}}{{if $i}}, {{end}}{{$t}}{{end}}</span>{{end}}
+        {{if .Completed}}<span class="diff done">✓ {{range $i, $t := .Completed}}{{if $i}}, {{end}}{{$t}}{{end}}</span>{{end}}
+        {{if .Reopened}}<span class="diff reopen">↺ {{range $i, $t := .Reopened}}{{if $i}}, {{end}}{{$t}}{{end}}</span>{{end}}
+        {{if .Reordered}}<span class="diff">order changed</span>{{end}}
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="muted">Finished steps and every change to your path are listed here.</p>
+  {{end}}
+</section>
+
+</div>
+</div>
+{{end}}
