@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 )
 
 // Kind classifies why a call to the CLI produced no usable answer.
@@ -24,6 +25,22 @@ const (
 	// KindNoAnswer means the call succeeded but carried no structured
 	// output, which happens when the model declines to answer.
 	KindNoAnswer
+	// KindAuth means the CLI has no usable login.
+	KindAuth
+	// KindRateLimited means the account's usage limit was reached.
+	KindRateLimited
+	// KindNotInstalled means the executable could not be found or is not
+	// something this package can run.
+	KindNotInstalled
+	// KindStart means the executable was found but could not be started.
+	KindStart
+	// KindExit means the CLI exited with a failure and explained nothing
+	// on stdout.
+	KindExit
+	// KindTimeout means the caller's deadline passed first.
+	KindTimeout
+	// KindCanceled means the caller gave up first.
+	KindCanceled
 )
 
 func (k Kind) String() string {
@@ -34,6 +51,20 @@ func (k Kind) String() string {
 		return "api"
 	case KindNoAnswer:
 		return "no_answer"
+	case KindAuth:
+		return "auth"
+	case KindRateLimited:
+		return "rate_limited"
+	case KindNotInstalled:
+		return "not_installed"
+	case KindStart:
+		return "start"
+	case KindExit:
+		return "exit"
+	case KindTimeout:
+		return "timeout"
+	case KindCanceled:
+		return "canceled"
 	default:
 		return "unknown"
 	}
@@ -75,6 +106,8 @@ type envelope struct {
 	Type             string          `json:"type"`
 	IsError          bool            `json:"is_error"`
 	APIErrorStatus   int             `json:"api_error_status"`
+	APIError         string          `json:"api_error"`
+	APIErrorType     string          `json:"api_error_type"`
 	Result           string          `json:"result"`
 	StructuredOutput json.RawMessage `json:"structured_output"`
 }
@@ -96,12 +129,28 @@ func decodeEnvelope(stdout []byte) (json.RawMessage, error) {
 		return nil, &Error{Kind: KindMalformed, Detail: fmt.Sprintf("unexpected type %q", env.Type)}
 	}
 	if env.IsError {
-		return nil, &Error{Kind: KindAPI, Status: env.APIErrorStatus, Detail: truncate(env.Result, maxDetail)}
+		return nil, &Error{Kind: env.failureKind(), Status: env.APIErrorStatus, Detail: truncate(env.Result, maxDetail)}
 	}
 	if len(env.StructuredOutput) == 0 || bytes.Equal(env.StructuredOutput, []byte("null")) {
 		return nil, &Error{Kind: KindNoAnswer}
 	}
 	return env.StructuredOutput, nil
+}
+
+// failureKind classifies a failed call from the structured fields the CLI
+// reports. The human-readable result text is never parsed.
+func (e envelope) failureKind() Kind {
+	switch {
+	case e.APIError == "no_credential",
+		e.APIErrorType == "authentication_error",
+		e.APIErrorStatus == http.StatusUnauthorized:
+		return KindAuth
+	case e.APIErrorType == "rate_limit_error",
+		e.APIErrorStatus == http.StatusTooManyRequests:
+		return KindRateLimited
+	default:
+		return KindAPI
+	}
 }
 
 // truncate shortens s to at most n bytes without splitting a rune.

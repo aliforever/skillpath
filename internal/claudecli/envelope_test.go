@@ -51,6 +51,17 @@ func TestDecodeEnvelopeFailures(t *testing.T) {
 			wantStatus: 404,
 		},
 		{
+			name:     "no login",
+			stdout:   readFixture(t, "no_credential.json"),
+			wantKind: KindAuth,
+		},
+		{
+			name:       "rate limited",
+			stdout:     []byte(`{"type":"result","is_error":true,"api_error_status":429,"api_error_type":"rate_limit_error","result":"limit"}`),
+			wantKind:   KindRateLimited,
+			wantStatus: 429,
+		},
+		{
 			name:     "empty output",
 			stdout:   nil,
 			wantKind: KindMalformed,

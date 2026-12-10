@@ -90,7 +90,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** `modernc.org/sqlite`, one connection, strict tables. Every profile has a version. Each edit runs in one transaction that checks the version, applies the change, recalculates the plan and records a revision with the diff when the plan changed. Completing a finished step is a no-op that ignores the version.
 - **Why:** no C compiler is needed on Windows or by a judge. One code path for changes means a refused or failed edit can never leave half a change behind, and the recalculation doubles as validation: an edit that makes the plan impossible is rolled back. Trade-off: the store depends on the domain package and holds some orchestration that a larger system would put in a service layer.
 - **Agent's role:** Codex proposed the version check and the idempotent completion; Claude Code designed the single `revise` path and dropped Codex's seeded `skills` table, because catalog skills already live in the embedded graph. No model call happens inside a transaction.
-- **Commits:**
+- **Commits:** `19f32f8`
 - **Looking back:**
 
 ### D7. Target Go 1.27 and use generic methods where the caller picks the type
@@ -101,6 +101,30 @@ git log --oneline -- .worklog/README.md
 - **Options considered:** stay on Go 1.25 and write the helper as a package function taking the store; return `any` and assert; raise the module to Go 1.27 and write `func (s *Store) inTx[T any](...)`.
 - **Choice:** Go 1.27, with the rule that a generic method is used only where its result type is chosen by the caller.
 - **Why:** the method reads naturally at every call site and keeps the helper next to the connection it guards. Trade-offs: judges need Go 1.27, which older toolchains fetch automatically, and editor tooling that predates the feature flags the method although the compiler and `go vet` accept it.
-- **Agent's role:** I asked Claude Code to use the new generic methods where they apply. It first compiled a test program to confirm the toolchain supports them, kept them out of the pure domain package where nothing needed one, and introduced the first one here.
+- **Agent's role:** I asked Claude Code to use the new generic methods where they apply. It first compiled a test program to confirm the toolchain supports them, kept them out of the pure domain package where nothing needed one, and introduced the first one here. The second is `Client.Ask[T]`, which decodes the model's answer into the caller's type.
+- **Commits:** `19f32f8`
+- **Looking back:**
+
+### D8. The model chooses among legal moves; the server owns the rules
+
+- **When:** day 1
+- **Area:** agent feature
+- **Context:** the brief wants an LLM doing real work, and scores how the feature behaves when the call fails.
+- **Options considered:** let the model generate the whole path; let the model extract skills from the goal and reorder the full path; give the model one job: the learner says what they want from the next session, and the model picks one of the ready steps (or keeps the current one and says why) and rewrites the exercise for that learner.
+- **Choice:** the third. The request lists the ready steps with their keys and the waiting steps with what they wait for. The JSON schema limits the answer's step key to the keys offered, Go validates the answer again, and the learner must click Apply. The built-in answer is computed before the model is asked.
+- **Why:** the model's work is visible (a different step, a reason, an exercise that names what carries over), yet it cannot corrupt the plan, and a failed call costs nothing but the tailoring. Trade-off: the model cannot add steps or skills. Extracting skills from a free-text goal stays with the name matcher.
+- **Agent's role:** Claude Code's draft had two model jobs; Codex argued for one and I chose it. A live trial then showed the flagship question ("an endpoint before standup") could not be granted, because the endpoint exercise needed the function-porting exercise first. I judged that prerequisite too strict and removed it. The prompt is pinned by a golden file.
+- **Commits:**
+- **Looking back:**
+
+### D9. Classify failures from structured fields, never retry automatically, and make failure reproducible
+
+- **When:** day 1
+- **Area:** agent feature, resilience, testing
+- **Context:** a subprocess that calls a network service fails in many ways, and the demo has to show one on purpose.
+- **Options considered:** treat any error as "advisor unavailable"; retry once on every error; classify each failure, show a specific message and remedy, leave retrying to a button, and inject failures through a wrapper around the model.
+- **Choice:** the third. Kinds: disabled, not installed, not signed in, busy, rate limited, timeout, unreadable, no answer, invalid advice, provider error. Classification reads the envelope's `is_error`, `api_error`, `api_error_type` and status, never its prose. Output is capped, one call runs at a time, and a deadline kills the process. `-demo-fault=2:timeout` makes the second call fail through the ordinary path and labels it as simulated.
+- **Why:** the CLI already retries transient API errors, so a second 20-second wait would be spent on failures that mostly cannot succeed (no login, quota, illegal advice). A specific message tells the learner whether to wait, sign in or install. Trade-off: one transient failure costs the learner a click.
+- **Agent's role:** Claude Code captured real envelopes for a wrong model and for a missing login (using an empty config directory, so the real login was untouched) and built the fake-CLI tests by re-running the test binary. I asked for a manual check of Windows process cleanup: a real call cut off at 400 ms returned in 414 ms and the `claude.exe` count was the same before and after.
 - **Commits:**
 - **Looking back:**
