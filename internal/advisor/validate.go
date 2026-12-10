@@ -3,6 +3,7 @@ package advisor
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -63,8 +64,11 @@ func Validate(req Request, p Proposal) (Proposal, error) {
 }
 
 func cleanText(field, text string, limit int) (string, error) {
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	unprintable := func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }
 	switch {
+	case strings.ContainsFunc(text, unprintable):
+		return "", &InvalidError{"its " + field + " contained characters that cannot be shown"}
 	case text == "":
 		return "", &InvalidError{"it left the " + field + " empty"}
 	case utf8.RuneCountInString(text) > limit:

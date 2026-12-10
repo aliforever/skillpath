@@ -211,6 +211,11 @@ func (s *Service) Recommend(ctx context.Context, req Request) (Advice, error) {
 	start := time.Now()
 	proposal, err := s.model.Propose(callCtx, req)
 	elapsed := time.Since(start)
+	if err == nil {
+		// An answer that arrives after the deadline is late, however
+		// good it is: the learner was promised an answer within it.
+		err = callCtx.Err()
+	}
 
 	if err != nil {
 		if ctx.Err() != nil {

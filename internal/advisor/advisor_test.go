@@ -489,7 +489,7 @@ func TestBuildPromptGolden(t *testing.T) {
 // illegal advice is rejected; only this shows whether the advice is any
 // good. Run it with: SKILLPATH_LIVE=1 go test ./internal/advisor -run Live -v
 func TestLiveAdvisor(t *testing.T) {
-	if os.Getenv("SKILLPATH_LIVE") == "" {
+	if os.Getenv("SKILLPATH_LIVE") != "1" {
 		t.Skip("set SKILLPATH_LIVE=1 to call the real claude CLI")
 	}
 	svc := New(NewClaude(&claudecli.Client{Bin: "claude", Model: "haiku"}), 30*time.Second, slog.New(slog.NewTextHandler(io.Discard, nil)))
