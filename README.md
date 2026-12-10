@@ -56,6 +56,12 @@ go test ./...
 
 Tests that call the real CLI are skipped unless `SKILLPATH_LIVE=1` is set.
 
+Built and tested with Go 1.27.0 on Windows 11 and Claude Code 2.1.341.
+
+## How it was built
+
+With coding agents: Claude Code wrote the code, and Codex reviewed the design read-only. [CLAUDE.md](CLAUDE.md) holds the agent instructions, [.worklog/README.md](.worklog/README.md) the decisions, and [.worklog/sessions](.worklog/sessions) the session log with paths, emails and IDs removed.
+
 ## Layout
 
 | Package | Owns |
