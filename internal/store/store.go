@@ -103,6 +103,15 @@ func (s *Store) inTx[T any](ctx context.Context, fn func(tx *sql.Tx) (T, error))
 	if err != nil {
 		return zero, fmt.Errorf("begin: %w", err)
 	}
+	// The store has one connection. If fn panics, the transaction must
+	// still give it back, or every later call would wait forever.
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
 	v, err := fn(tx)
 	if err != nil {
 		if rbErr := tx.Rollback(); rbErr != nil && !errors.Is(rbErr, sql.ErrTxDone) {
@@ -110,10 +119,16 @@ func (s *Store) inTx[T any](ctx context.Context, fn func(tx *sql.Tx) (T, error))
 		}
 		return zero, err
 	}
-	if err := tx.Commit(); err != nil {
+	err = tx.Commit()
+	committed = true // a failed commit has already ended the transaction
+	if err != nil {
 		return zero, fmt.Errorf("commit: %w", err)
 	}
 	return v, nil
 }
 
-func (s *Store) timestamp() string { return s.now().UTC().Format(time.RFC3339) }
+// timeLayout is RFC 3339 in UTC with a fixed number of fractional digits,
+// so that stored times sort as text in the order they happened.
+const timeLayout = "2006-01-02T15:04:05.000000000Z"
+
+func stamp(t time.Time) string { return t.UTC().Format(timeLayout) }

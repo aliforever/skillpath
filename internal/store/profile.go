@@ -130,8 +130,10 @@ func (s *Store) Load(ctx context.Context, id int64) (Snapshot, error) {
 func (s *Store) Profiles(ctx context.Context) ([]Summary, error) {
 	return s.inTx(ctx, func(tx *sql.Tx) ([]Summary, error) {
 		return queryAll(ctx, tx, `SELECT id, label, goal_text FROM profiles ORDER BY id`, nil,
-			func(rows *sql.Rows) (sum Summary, err error) {
-				return sum, rows.Scan(&sum.ID, &sum.Label, &sum.GoalText)
+			func(rows *sql.Rows) (Summary, error) {
+				var sum Summary
+				err := rows.Scan(&sum.ID, &sum.Label, &sum.GoalText)
+				return sum, err
 			})
 	})
 }
@@ -152,7 +154,8 @@ func (s *Store) load(ctx context.Context, tx *sql.Tx, id int64) (Snapshot, error
 	p.Assessments, err = queryAll(ctx, tx,
 		`SELECT skill_id, level, experience FROM assessments WHERE profile_id = ? ORDER BY skill_id`, args,
 		func(rows *sql.Rows) (a learning.Assessment, err error) {
-			return a, rows.Scan(&a.Skill, &a.Level, &a.Experience)
+			err = rows.Scan(&a.Skill, &a.Level, &a.Experience)
+			return a, err
 		})
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("load assessments: %w", err)
@@ -160,21 +163,14 @@ func (s *Store) load(ctx context.Context, tx *sql.Tx, id int64) (Snapshot, error
 	p.Requirements, err = queryAll(ctx, tx,
 		`SELECT skill_id, target FROM requirements WHERE profile_id = ? ORDER BY skill_id`, args,
 		func(rows *sql.Rows) (r learning.Requirement, err error) {
-			return r, rows.Scan(&r.Skill, &r.Target)
+			err = rows.Scan(&r.Skill, &r.Target)
+			return r, err
 		})
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("load requirements: %w", err)
 	}
 	p.Custom, err = queryAll(ctx, tx,
-		`SELECT id, name FROM custom_skills WHERE profile_id = ? ORDER BY id`, args,
-		func(rows *sql.Rows) (learning.Skill, error) {
-			var (
-				n    int64
-				name string
-			)
-			err := rows.Scan(&n, &name)
-			return learning.Skill{ID: customSkillID(n), Name: name}, err
-		})
+		`SELECT id, name FROM custom_skills WHERE profile_id = ? ORDER BY id`, args, scanCustomSkill)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("load custom skills: %w", err)
 	}
@@ -195,7 +191,8 @@ func (s *Store) load(ctx context.Context, tx *sql.Tx, id int64) (Snapshot, error
 		`SELECT step_key, promoted, exercise, done_when, reason, accepted_version FROM advice
 		 WHERE profile_id = ? ORDER BY accepted_version DESC, step_key`, args,
 		func(rows *sql.Rows) (a Advice, err error) {
-			return a, rows.Scan(&a.Step, &a.Promote, &a.Exercise, &a.DoneWhen, &a.Reason, &a.Version)
+			err = rows.Scan(&a.Step, &a.Promote, &a.Exercise, &a.DoneWhen, &a.Reason, &a.Version)
+			return a, err
 		})
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("load advice: %w", err)
@@ -211,7 +208,8 @@ func (s *Store) load(ctx context.Context, tx *sql.Tx, id int64) (Snapshot, error
 			if r.At, err = time.Parse(time.RFC3339, at); err != nil {
 				return r, err
 			}
-			return r, json.Unmarshal([]byte(changes), &r.Changes)
+			err = json.Unmarshal([]byte(changes), &r.Changes)
+			return r, err
 		})
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("load revisions: %w", err)
@@ -222,6 +220,16 @@ func (s *Store) load(ctx context.Context, tx *sql.Tx, id int64) (Snapshot, error
 		return Snapshot{}, fmt.Errorf("plan for profile %d: %w", id, err)
 	}
 	return Snapshot{Profile: p, Plan: plan, Revisions: revisions}, nil
+}
+
+// scanCustomSkill reads one learner-defined skill from an id, name row.
+func scanCustomSkill(rows *sql.Rows) (learning.Skill, error) {
+	var (
+		n    int64
+		name string
+	)
+	err := rows.Scan(&n, &name)
+	return learning.Skill{ID: customSkillID(n), Name: name}, err
 }
 
 // queryAll runs a query and collects one T per row.

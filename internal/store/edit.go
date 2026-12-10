@@ -51,7 +51,7 @@ func (s *Store) Create(ctx context.Context, label string) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) (Snapshot, error) {
-		res, err := tx.ExecContext(ctx, `INSERT INTO profiles (label, created_at) VALUES (?, ?)`, label, s.timestamp())
+		res, err := tx.ExecContext(ctx, `INSERT INTO profiles (label, created_at) VALUES (?, ?)`, label, stamp(s.now()))
 		if err != nil {
 			return Snapshot{}, fmt.Errorf("create profile: %w", err)
 		}
@@ -73,6 +73,7 @@ func (s *Store) SaveProfile(ctx context.Context, id, version int64, edit Profile
 	if edit.SessionMinutes < 0 || edit.SessionMinutes > maxMinutes {
 		return Snapshot{}, &FieldError{"session length", fmt.Sprintf("must be between 0 and %d minutes", maxMinutes)}
 	}
+	edit.Assessments = slices.Clone(edit.Assessments) // the caller's slice stays as it was
 	for i := range edit.Assessments {
 		a := &edit.Assessments[i]
 		a.Experience = strings.TrimSpace(a.Experience)
@@ -121,6 +122,7 @@ func (s *Store) SaveGoal(ctx context.Context, id, version int64, edit GoalEdit) 
 			return Snapshot{}, err
 		}
 	}
+	edit.NewSkills = slices.Clone(edit.NewSkills) // the caller's slice stays as it was
 	for i := range edit.NewSkills {
 		n := &edit.NewSkills[i]
 		n.Name = strings.Join(strings.Fields(n.Name), " ")
@@ -169,14 +171,21 @@ func (s *Store) skillByName(ctx context.Context, tx *sql.Tx, profileID int64, na
 	if skill, ok := s.lib.Catalog().ByName(name); ok {
 		return skill.ID, nil
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO custom_skills (profile_id, name) VALUES (?, ?) ON CONFLICT (profile_id, name) DO NOTHING`,
-		profileID, name); err != nil {
+	// The comparison is done here because SQLite's NOCASE only folds
+	// ASCII, and "Écriture" and "écriture" are one skill to a learner.
+	own, err := queryAll(ctx, tx, `SELECT id, name FROM custom_skills WHERE profile_id = ? ORDER BY id`, []any{profileID}, scanCustomSkill)
+	if err != nil {
 		return "", fmt.Errorf("add skill %q: %w", name, err)
 	}
-	var n int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT id FROM custom_skills WHERE profile_id = ? AND name = ?`, profileID, name).Scan(&n); err != nil {
+	if i := slices.IndexFunc(own, func(s learning.Skill) bool { return strings.EqualFold(s.Name, name) }); i >= 0 {
+		return own[i].ID, nil
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO custom_skills (profile_id, name) VALUES (?, ?)`, profileID, name)
+	if err != nil {
+		return "", fmt.Errorf("add skill %q: %w", name, err)
+	}
+	n, err := res.LastInsertId()
+	if err != nil {
 		return "", fmt.Errorf("add skill %q: %w", name, err)
 	}
 	return customSkillID(n), nil
@@ -201,7 +210,7 @@ func (s *Store) Complete(ctx context.Context, id, version int64, step learning.S
 			}
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO completions (profile_id, step_key, title, completed_at) VALUES (?, ?, ?, ?)`,
-				id, step, st.Title, s.timestamp()); err != nil {
+				id, step, st.Title, stamp(s.now())); err != nil {
 				return "", fmt.Errorf("record completion: %w", err)
 			}
 			return fmt.Sprintf("Completed %q", st.Title), nil
@@ -231,9 +240,10 @@ func (s *Store) Reopen(ctx context.Context, id, version int64, step learning.Ste
 	})
 }
 
-// AcceptAdvice stores advice the learner chose to apply to an open step.
-// Advice that promotes a step is refused unless the step is ready, because
-// the plan may have changed since the advice was given.
+// AcceptAdvice stores advice the learner chose to apply to a ready step.
+// It is refused when the step is no longer ready, because the plan may
+// have changed since the advice was given. A step that was brought forward
+// stays forward when later advice only rewrites its exercise.
 func (s *Store) AcceptAdvice(ctx context.Context, id, version int64, advice Advice) (Snapshot, error) {
 	advice.Exercise = strings.TrimSpace(advice.Exercise)
 	advice.DoneWhen = strings.TrimSpace(advice.DoneWhen)
@@ -250,14 +260,14 @@ func (s *Store) AcceptAdvice(ctx context.Context, id, version int64, advice Advi
 
 	return s.edit(ctx, id, version, func(tx *sql.Tx, before Snapshot) (string, error) {
 		st, ok := before.Plan.Step(advice.Step)
-		if !ok || (advice.Promote && st.State != learning.StateReady) {
+		if !ok || st.State != learning.StateReady {
 			return "", fmt.Errorf("apply advice to %s: %w", advice.Step, ErrNotReady)
 		}
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO advice (profile_id, step_key, promoted, exercise, done_when, reason, accepted_version)
 			 VALUES (?, ?, ?, ?, ?, ?, ?)
 			 ON CONFLICT (profile_id, step_key) DO UPDATE SET
-			     promoted = excluded.promoted, exercise = excluded.exercise, done_when = excluded.done_when,
+			     promoted = max(promoted, excluded.promoted), exercise = excluded.exercise, done_when = excluded.done_when,
 			     reason = excluded.reason, accepted_version = excluded.accepted_version`,
 			id, advice.Step, advice.Promote, advice.Exercise, advice.DoneWhen, advice.Reason, version+1); err != nil {
 			return "", fmt.Errorf("save advice: %w", err)
@@ -310,7 +320,7 @@ func (s *Store) revise(ctx context.Context, tx *sql.Tx, before Snapshot, version
 
 	rev := Revision{
 		Version:          after.Profile.Version,
-		At:               s.now().UTC(),
+		At:               s.now().UTC().Round(0),
 		Reason:           reason,
 		Changes:          changes,
 		RemainingMinutes: after.Plan.RemainingMinutes(),
@@ -321,7 +331,7 @@ func (s *Store) revise(ctx context.Context, tx *sql.Tx, before Snapshot, version
 	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO revisions (profile_id, version, created_at, reason, changes, remaining_minutes) VALUES (?, ?, ?, ?, ?, ?)`,
-		id, rev.Version, s.timestamp(), rev.Reason, string(encoded), rev.RemainingMinutes); err != nil {
+		id, rev.Version, stamp(rev.At), rev.Reason, string(encoded), rev.RemainingMinutes); err != nil {
 		return Snapshot{}, fmt.Errorf("record revision: %w", err)
 	}
 	after.Revisions = slices.Insert(after.Revisions, 0, rev)
