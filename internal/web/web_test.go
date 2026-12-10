@@ -91,17 +91,23 @@ func (s *site) get(path string) page {
 	s.t.Helper()
 	resp, err := http.Get(s.url + path)
 	if err != nil {
-		s.t.Fatalf("GET %s: %v", path, err)
+		s.t.Errorf("GET %s: %v", path, err)
+		return page{t: s.t}
 	}
 	return s.read(resp)
 }
+
+// get and post report a failed request with Errorf and return an empty
+// page, because they are also called from goroutines that must not stop
+// the test themselves.
 
 // post submits a form and follows the redirect, as a browser does.
 func (s *site) post(path string, form url.Values) page {
 	s.t.Helper()
 	resp, err := http.PostForm(s.url+path, form)
 	if err != nil {
-		s.t.Fatalf("POST %s: %v", path, err)
+		s.t.Errorf("POST %s: %v", path, err)
+		return page{t: s.t}
 	}
 	return s.read(resp)
 }
@@ -111,7 +117,7 @@ func (s *site) read(resp *http.Response) page {
 	defer resp.Body.Close()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		s.t.Fatalf("read response: %v", err)
+		s.t.Errorf("read response: %v", err)
 	}
 	return page{t: s.t, status: resp.StatusCode, body: string(body)}
 }

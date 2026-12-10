@@ -83,7 +83,9 @@ func (s *Server) decodeGoalEdit(form url.Values) (store.GoalEdit, error) {
 		}
 		// A template replaces the requirements; the learner edits from there.
 		edit.Goal.Template, edit.Goal.Kind = tpl.Key, tpl.Kind
-		if strings.TrimSpace(edit.Goal.Text) == "" {
+		// Text the learner wrote is kept; a title left over from an
+		// earlier template is not.
+		if text := strings.TrimSpace(edit.Goal.Text); text == "" || s.isTemplateTitle(text) {
 			edit.Goal.Text = tpl.Title
 		}
 		for _, r := range tpl.Requirements {
@@ -145,4 +147,14 @@ func decodeMessage(form url.Values) (string, error) {
 		return "", &store.FieldError{Field: "message", Problem: "must be at most " + strconv.Itoa(maxMessage) + " characters"}
 	}
 	return message, nil
+}
+
+// isTemplateTitle reports whether text is the title some template fills in.
+func (s *Server) isTemplateTitle(text string) bool {
+	for tpl := range s.lib.Templates() {
+		if tpl.Title == text {
+			return true
+		}
+	}
+	return false
 }

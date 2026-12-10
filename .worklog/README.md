@@ -138,7 +138,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the third. Handlers return an error and write only on success. A suggestion is kept in memory under a random token for ten minutes; Apply sends the token, not the text. A few lines of JavaScript add the waiting state; the forms work without it. Cross-origin form posts are refused by the standard library's protection.
 - **Why:** a 20-second ceiling does not justify a job queue. With one error path, a stale click, a blocked step and a bad level all end the same way: status code, reason, and the page as it now is. Trade-off: a failed form submission does not keep what was typed.
 - **Agent's role:** Claude Code built the pages and checked them by screenshot. The automation browser's window was hidden, so it took screenshots with a headless browser instead. The journey test drives the real store and advisor service with a scripted model.
-- **Commits:** `1c5dc95`
+- **Commits:** `1c5dc95`, `12bd4ef`
 - **Looking back:** mostly the same. I would keep typed input when a submission is refused, and give the skill table a proper layout below 500 pixels.
 
 ### D11. A second agent tests what the first one built
@@ -157,6 +157,7 @@ git log --oneline -- .worklog/README.md
 
 - **Timing:** I started after the submission deadline, and built everything in one long session. Every "day 1" above is that session; the commit timestamps show the real order.
 - **How the session ran:** one phase at a time (domain, store, agent feature, interface), with a report and my go-ahead between phases. The scrubbed session log is in `.worklog/sessions/`.
-- **Checked by hand, not by a test:** the pages in a real browser (a scripted run of real clicks and keystrokes in headless Chrome, 60 checks), live model calls, and process cleanup on Windows.
+- **Checked by hand, not by a test:** the pages in a real browser (a scripted run of real clicks and keystrokes in headless Chrome, 63 checks), live model calls, and process cleanup on Windows.
+- **Last review:** before submitting I had Codex read the finished repository once more, read-only. It raised 20 points. Claude Code fixed the ones a learner could meet (advice shown for a path that changed during the call, model text made only of invisible characters, a body that is not a form, a template title left behind, two exercises that contradicted each other) and two weak tests. Left as they are, on purpose: the short window before a new CLI process joins its Windows job object, the demo learner being written in three edits, and the ordering helper staying generic.
 - **Race detector:** it needs a C compiler on Windows, so the suite runs under it on Linux (WSL) and is clean there.
 - **Not done:** a layout for narrow screens, and exercises for most of the 100 skills.

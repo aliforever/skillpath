@@ -75,7 +75,7 @@
       "reaches": 2,
       "title": "Test a handler without a network",
       "objective": "Exercise HTTP handlers in memory.",
-      "task": "Test your /tasks handler with httptest.NewRecorder. Use one table for a successful GET and for a POST that must be refused with 405.",
+      "task": "Test your /tasks handler with httptest.NewRecorder. Use one table for a successful GET and for a DELETE that must be refused with 405.",
       "done_when": "go test passes and the server is never started in the test.",
       "minutes": 20,
       "needs": ["go.http.fixed-json.v1"]
@@ -163,7 +163,7 @@
       "reaches": 2,
       "title": "Persist a task from your endpoint",
       "objective": "Connect a Go handler to SQLite through database/sql.",
-      "task": "Replace the fixed list behind GET /tasks with rows read from SQLite, and make POST /tasks insert a row. Use a pure-Go driver and pass the request context to every query.",
+      "task": "Replace the fixed list behind GET /tasks with rows read from SQLite, and make POST /tasks insert a row. Use a pure-Go driver and pass the request context to every query. With no endpoint yet, start from a handler that returns a fixed list.",
       "done_when": "A task created with POST is still returned by GET after you restart the server.",
       "minutes": 30,
       "needs": ["go.http.fixed-json.v1", "sqlite.table.create-and-query.v1"]

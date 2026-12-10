@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -111,6 +112,12 @@ func (s *Server) handle(fn func(http.ResponseWriter, *http.Request) error) http.
 		// oversized or malformed body is refused even by an action
 		// that takes no fields.
 		if r.Method == http.MethodPost {
+			// ParseForm leaves any other kind of body unread, which
+			// would let it through unchecked.
+			if kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); r.ContentLength != 0 && kind != "application/x-www-form-urlencoded" {
+				s.fail(w, r, fmt.Errorf("%w: content type %q", errBadForm, kind))
+				return
+			}
 			if err := r.ParseForm(); err != nil {
 				s.fail(w, r, fmt.Errorf("%w: %w", errBadForm, err))
 				return

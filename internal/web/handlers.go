@@ -140,6 +140,17 @@ func (s *Server) askAdvice(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("advice for profile %d: %w", id, err)
 	}
 
+	// The call took seconds, and the learner may have changed the path
+	// in another tab meanwhile. Advice about an older path is not shown.
+	if snap, err = s.store.Load(r.Context(), id); err != nil {
+		return err
+	}
+	if snap.Profile.Version != p.Version {
+		s.renderProfile(w, r, http.StatusConflict, snap, pageOptions{message: message, flashIsError: true,
+			flash: "Your path changed while the advisor was working, so its answer was dropped. Ask again."})
+		return nil
+	}
+
 	opts := pageOptions{advice: &advice, message: message}
 	if advice.FromModel {
 		opts.token = s.pending.put(id, p.Version, store.Advice{

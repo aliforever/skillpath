@@ -63,13 +63,17 @@ func Validate(req Request, p Proposal) (Proposal, error) {
 	return p, nil
 }
 
+// visible reports whether r leaves a mark on the page. Zero-width and
+// formatting characters do not, so text made only of them is empty.
+func visible(r rune) bool { return unicode.IsGraphic(r) && !unicode.IsSpace(r) }
+
 func cleanText(field, text string, limit int) (string, error) {
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
 	unprintable := func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }
 	switch {
 	case strings.ContainsFunc(text, unprintable):
 		return "", &InvalidError{"its " + field + " contained characters that cannot be shown"}
-	case text == "":
+	case !strings.ContainsFunc(text, visible):
 		return "", &InvalidError{"it left the " + field + " empty"}
 	case utf8.RuneCountInString(text) > limit:
 		return "", &InvalidError{fmt.Sprintf("its %s was longer than %d characters", field, limit)}

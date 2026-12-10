@@ -138,7 +138,13 @@ func (c *Client) resolve() (string, error) {
 	if ext := strings.ToLower(filepath.Ext(path)); slices.Contains(scriptExtensions, ext) {
 		return "", &Error{Kind: KindNotInstalled, Detail: "found a " + ext + " script instead of the native executable"}
 	}
-	return path, nil
+	// The call runs in another directory, so a path relative to this
+	// one would no longer point at the executable.
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", &Error{Kind: KindNotInstalled, Err: err}
+	}
+	return abs, nil
 }
 
 // args builds the headless invocation: one answer as JSON, no tools, no

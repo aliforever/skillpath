@@ -8,7 +8,7 @@ Entry for the "Go beyond your stack" challenge of the Proxify Agentic Engineerin
 
 ## Run it locally
 
-You need Go 1.27 or newer. An older Go downloads it automatically unless `GOTOOLCHAIN=local` is set. No C compiler is needed.
+You need Go 1.27 or newer. Go 1.21 and later download it automatically unless `GOTOOLCHAIN=local` is set. No C compiler is needed.
 
 ```
 go run ./cmd/skillpath
@@ -34,7 +34,7 @@ The path, the gap analysis and progress tracking work with nothing else installe
 |---|---|
 | Skill profile | Card 1: skills, levels with fixed meanings, experience in your words. Card 2: the goal (a role, a project or a new stack). |
 | Gap analysis | Card 3: each skill the goal needs against your level. It starts from the organisers' skill graph; add catalog skills or your own, or remove any. Exercises you are already past are listed as skipped. |
-| Learning path | Card 4: ordered steps with minutes, a finish line each, and what a waiting step waits for. |
+| Learning path | Card 4: ordered steps with minutes, a finish line for each step you can start, and what a waiting step waits for. |
 | Progress check | Mark a step done to see the next one. "Progress and changes" lists the latest 20 changes to the path, and finished work comes back if a removed skill returns. |
 | Agent feature | Card 5: say what you want from your next session. The model picks one of the ready steps and rewrites the exercise for you; nothing changes until you apply it. |
 
@@ -46,7 +46,7 @@ The built-in exercise is worked out before the model is asked, so every failure 
 go run ./cmd/skillpath -demo-fault=2:timeout
 ```
 
-The first question is answered by the model. The second fails after three seconds and is labelled as simulated. Other kinds: `not_logged_in`, `rate_limited`, `unreadable`, `invalid_advice`, `no_answer`, `not_installed`, `provider_error`.
+With the CLI signed in, the first question is answered by the model. The second fails after three seconds and is labelled as simulated. Other kinds: `not_logged_in`, `rate_limited`, `unreadable`, `invalid_advice`, `no_answer`, `not_installed`, `provider_error`.
 
 ## Tests
 

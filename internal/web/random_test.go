@@ -19,7 +19,8 @@ var (
 	stepField  = regexp.MustCompile(`name="step" value="([^"]+)"`)
 	stepsLeft  = regexp.MustCompile(`(\d+) steps? left`)
 	openSteps  = regexp.MustCompile(`<li class="step[ "]`)
-	hostileTxt = `<script>alert(1)</script> "quoted" 'single' & ünïcödé ` + "\x00\x1f"
+	markupTxt  = `<script>alert(1)</script> "quoted" 'single' & ünïcödé`
+	hostileTxt = markupTxt + " \x00\x1f"
 )
 
 // anyAnswer makes the scripted model answer with something plausible,
@@ -27,7 +28,7 @@ var (
 func anyAnswer(r *rand.Rand) func(advisor.Request) (advisor.Proposal, error) {
 	n, pick := r.IntN(8), r.IntN(1000)
 	return func(req advisor.Request) (advisor.Proposal, error) {
-		p := advisor.Proposal{Action: advisor.ActionPromote, Reason: "r " + hostileTxt, Exercise: "e " + hostileTxt, DoneWhen: "d"}
+		p := advisor.Proposal{Action: advisor.ActionPromote, Reason: "r " + markupTxt, Exercise: "e " + markupTxt, DoneWhen: "d"}
 		switch {
 		case n < 3 && len(req.Ready) > 0:
 			p.Step = req.Ready[pick%len(req.Ready)].Key
@@ -35,8 +36,10 @@ func anyAnswer(r *rand.Rand) func(advisor.Request) (advisor.Proposal, error) {
 			p.Action, p.Step = advisor.ActionKeep, req.Current
 		case n == 4 && len(req.Waiting) > 0:
 			p.Step = "sqlite.go.persist-a-task.v1" // usually not ready: illegal
-		case n == 5:
+		case n == 5 && pick%2 == 0:
 			p.Step, p.Reason = "no.such.step.v1", strings.Repeat("x", 5000)
+		case n == 5 && len(req.Ready) > 0:
+			p.Step, p.Exercise = req.Ready[0].Key, hostileTxt // unprintable: refused
 		case n == 6:
 			return p, &claudecli.Error{Kind: claudecli.Kind(pick % 11), Detail: hostileTxt}
 		default:
@@ -140,6 +143,7 @@ func (p page) sane(what string) {
 // hostile submissions. Whatever is sent, the server answers with a whole
 // page, never a fault, and the stored profile stays loadable.
 func TestRandomClicks(t *testing.T) {
+	applied := 0
 	for seed := range uint64(12) {
 		s := newSite(t)
 		r := rand.New(rand.NewPCG(seed, 7))
@@ -152,6 +156,9 @@ func TestRandomClicks(t *testing.T) {
 			}
 			got := s.click(r, based)
 			got.sane(fmt.Sprintf("seed %d, click %d", seed, i))
+			if got.status == http.StatusOK && strings.Contains(got.body, notices["advice"]) {
+				applied++
+			}
 			if r.IntN(10) == 0 {
 				stale = current
 			}
@@ -166,6 +173,9 @@ func TestRandomClicks(t *testing.T) {
 				current = fresh
 			}
 		}
+	}
+	if applied == 0 {
+		t.Error("no suggestion was ever applied, so the sequences never reached that path")
 	}
 }
 

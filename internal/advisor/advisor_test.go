@@ -511,3 +511,14 @@ func TestLiveAdvisor(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateRefusesTextNobodyCanSee(t *testing.T) {
+	req := flagshipRequest(t, "")
+	for _, invisible := range []string{"​", "​‍ ⁠", "‎"} {
+		p := promoteTable()
+		p.Exercise = invisible
+		if _, err := Validate(req, p); err == nil {
+			t.Errorf("accepted an exercise of %q", invisible)
+		}
+	}
+}
