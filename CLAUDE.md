@@ -26,6 +26,7 @@ Run build, vet, format and tests before every commit. Do not commit with a faili
 ## Go rules
 
 - Standard library first. A new dependency needs a decision entry in the work log.
+- The module targets Go 1.27. Use a generic method only where a method's result type is chosen by its caller, as in `Store.inTx`. Do not add type parameters that have one instantiation.
 - Define interfaces where they are consumed, and only when there are two real implementations (for example the advisor and its test double). No repository interfaces, no dependency-injection container.
 - `context.Context` is the first parameter of anything that does I/O. Never store it in a struct. Never call `context.Background()` inside a request path.
 - Wrap errors with `%w` and context about the operation. Compare with `errors.Is` and `errors.As`. Never discard an error silently.

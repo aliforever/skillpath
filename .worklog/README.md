@@ -66,7 +66,7 @@ git log --oneline -- .worklog/README.md
 - **Choice:** the third. Levels have four anchored values. An exercise at or below the assessed level is listed as skipped with the reason. Estimates are fixed per exercise and capped at 60 minutes. Skills without authored exercises get one generic exercise per missing level, with a concrete finish line.
 - **Why:** a "35% faster" figure would be invented precision, and one ticked box does not prove independent ability. Trade-off: the plan cannot express "this takes you less time", only "you do not need this".
 - **Agent's role:** Claude Code proposed sibling-based discounts. Codex called them invented precision and I agreed. I asked Claude Code to write the sixteen exercises with observable finish lines and reviewed the wording.
-- **Commits:**
+- **Commits:** `d2905cd`, `5dec406`
 - **Looking back:**
 
 ### D5. Stable step keys and one deterministic ordering rule
@@ -77,6 +77,30 @@ git log --oneline -- .worklog/README.md
 - **Options considered:** identify steps by position in the path; identify them by generated IDs per plan; give each exercise a permanent key such as `go.http.fixed-json.v1` and derive order from one rule.
 - **Choice:** permanent keys. Order is a single generic function: among the steps whose prerequisites are finished, take the earliest in preference order, where preference is promoted steps (with their open prerequisites) and then library order. A prerequisite outside the plan counts as satisfied.
 - **Why:** completion records keyed by position break on the first reorder. One rule keeps promotion, skipping and removal consistent, and it is the same function that rejects cyclic prerequisites at startup. Trade-off: rewording an exercise's objective means minting a new key by hand.
-- **Agent's role:** Claude Code wrote the ordering and the tests. While writing the promotion test it found that promoting a blocked step left its prerequisites behind, and changed promotion to bring them forward.
+- **Agent's role:** Claude Code wrote the ordering and the tests. While writing the promotion test it found that promoting a blocked step left its prerequisites behind, and changed promotion to bring them forward. The store tests later showed that reopening a finished step produced an empty diff, so the diff gained a reopened category.
+- **Commits:** `d2905cd`, `5dec406`
+- **Looking back:**
+
+### D6. SQLite with versioned edits and one path for every change
+
+- **When:** day 1
+- **Area:** data, persistence
+- **Context:** progress must survive restarts, the path changes while the learner works, and a browser can send the same click twice or act on a stale page.
+- **Options considered:** a JSON file rewritten on each change; SQLite through cgo (`mattn/go-sqlite3`); SQLite through the pure-Go `modernc.org/sqlite` with hand-written SQL.
+- **Choice:** `modernc.org/sqlite`, one connection, strict tables. Every profile has a version. Each edit runs in one transaction that checks the version, applies the change, recalculates the plan and records a revision with the diff when the plan changed. Completing a finished step is a no-op that ignores the version.
+- **Why:** no C compiler is needed on Windows or by a judge. One code path for changes means a refused or failed edit can never leave half a change behind, and the recalculation doubles as validation: an edit that makes the plan impossible is rolled back. Trade-off: the store depends on the domain package and holds some orchestration that a larger system would put in a service layer.
+- **Agent's role:** Codex proposed the version check and the idempotent completion; Claude Code designed the single `revise` path and dropped Codex's seeded `skills` table, because catalog skills already live in the embedded graph. No model call happens inside a transaction.
+- **Commits:**
+- **Looking back:**
+
+### D7. Target Go 1.27 and use generic methods where the caller picks the type
+
+- **When:** day 1
+- **Area:** tooling, language
+- **Context:** Go 1.27 allows a method to declare its own type parameters. The transaction helper returns whatever the caller's function returns.
+- **Options considered:** stay on Go 1.25 and write the helper as a package function taking the store; return `any` and assert; raise the module to Go 1.27 and write `func (s *Store) inTx[T any](...)`.
+- **Choice:** Go 1.27, with the rule that a generic method is used only where its result type is chosen by the caller.
+- **Why:** the method reads naturally at every call site and keeps the helper next to the connection it guards. Trade-offs: judges need Go 1.27, which older toolchains fetch automatically, and editor tooling that predates the feature flags the method although the compiler and `go vet` accept it.
+- **Agent's role:** I asked Claude Code to use the new generic methods where they apply. It first compiled a test program to confirm the toolchain supports them, kept them out of the pure domain package where nothing needed one, and introduced the first one here.
 - **Commits:**
 - **Looking back:**

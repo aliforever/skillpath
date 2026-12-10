@@ -8,7 +8,7 @@ Entry for the "Go beyond your stack" challenge of the Proxify Agentic Engineerin
 
 ## Run it locally
 
-You need Go 1.25 or newer.
+You need Go 1.27 or newer. An older Go downloads it automatically unless `GOTOOLCHAIN=local` is set.
 
 ```
 go run ./cmd/skillpath
