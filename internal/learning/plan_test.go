@@ -383,13 +383,28 @@ func TestDiff(t *testing.T) {
 		}
 	})
 
+	t.Run("reopening a finished step", func(t *testing.T) {
+		in := base
+		in.Completed = []StepKey{stepPort}
+		finished := mustBuild(t, lib, in)
+
+		c := Diff(finished, before)
+
+		if got := titles(c.Reopened); !slices.Equal(got, []StepKey{stepPort}) {
+			t.Errorf("reopened = %v", got)
+		}
+		if len(c.Added)+len(c.Removed)+len(c.Completed) != 0 || c.Reordered {
+			t.Errorf("Diff = %+v, want only a reopened step", c)
+		}
+	})
+
 	t.Run("promotion only reorders", func(t *testing.T) {
 		in := base
 		in.Promoted = []StepKey{stepTable}
 
 		c := Diff(before, mustBuild(t, lib, in))
 
-		if !c.Reordered || len(c.Added)+len(c.Removed)+len(c.Completed) != 0 {
+		if !c.Reordered || len(c.Added)+len(c.Removed)+len(c.Completed)+len(c.Reopened) != 0 {
 			t.Errorf("Diff = %+v, want a pure reorder", c)
 		}
 	})

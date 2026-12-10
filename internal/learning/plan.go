@@ -360,30 +360,36 @@ type Changes struct {
 	Removed []StepRef
 	// Completed are steps that were open before and are done now.
 	Completed []StepRef
+	// Reopened are steps that were done before and are open again.
+	Reopened []StepRef
 	// Reordered reports that steps present in both plans changed order.
 	Reordered bool
 }
 
 // Empty reports whether nothing changed.
 func (c Changes) Empty() bool {
-	return len(c.Added) == 0 && len(c.Removed) == 0 && len(c.Completed) == 0 && !c.Reordered
+	return len(c.Added) == 0 && len(c.Removed) == 0 && len(c.Completed) == 0 && len(c.Reopened) == 0 && !c.Reordered
 }
 
 // Diff reports what changed between two plans of the same learner.
 func Diff(before, after Plan) Changes {
 	var c Changes
 
-	wasKnown := make(map[StepKey]bool, len(before.Steps)+len(before.Done))
+	wasOpen := make(map[StepKey]bool, len(before.Steps))
 	for _, s := range before.Steps {
-		wasKnown[s.Key] = true
+		wasOpen[s.Key] = true
 	}
+	wasDone := make(map[StepKey]bool, len(before.Done))
 	for _, s := range before.Done {
-		wasKnown[s.Key] = true
+		wasDone[s.Key] = true
 	}
 	isOpen := make(map[StepKey]bool, len(after.Steps))
 	for _, s := range after.Steps {
 		isOpen[s.Key] = true
-		if !wasKnown[s.Key] {
+		switch {
+		case wasDone[s.Key]:
+			c.Reopened = append(c.Reopened, StepRef{s.Key, s.Title})
+		case !wasOpen[s.Key]:
 			c.Added = append(c.Added, StepRef{s.Key, s.Title})
 		}
 	}
@@ -403,10 +409,6 @@ func Diff(before, after Plan) Changes {
 			c.Removed = append(c.Removed, StepRef{s.Key, s.Title})
 		}
 	}
-	wasOpen := make(map[StepKey]bool, len(keptBefore))
-	for _, k := range keptBefore {
-		wasOpen[k] = true
-	}
 	for _, s := range after.Steps {
 		if wasOpen[s.Key] {
 			keptAfter = append(keptAfter, s.Key)
@@ -420,5 +422,6 @@ func Diff(before, after Plan) Changes {
 	slices.SortFunc(c.Added, byTitle)
 	slices.SortFunc(c.Removed, byTitle)
 	slices.SortFunc(c.Completed, byTitle)
+	slices.SortFunc(c.Reopened, byTitle)
 	return c
 }
