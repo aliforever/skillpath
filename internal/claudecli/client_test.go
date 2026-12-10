@@ -241,7 +241,7 @@ func TestAskExecutableProblems(t *testing.T) {
 // TestLiveClaude calls the real CLI. It needs a signed-in installation, so
 // it only runs when asked for: SKILLPATH_LIVE=1 go test ./internal/claudecli
 func TestLiveClaude(t *testing.T) {
-	if os.Getenv("SKILLPATH_LIVE") == "" {
+	if os.Getenv("SKILLPATH_LIVE") != "1" {
 		t.Skip("set SKILLPATH_LIVE=1 to call the real claude CLI")
 	}
 	c := &Client{Bin: "claude", Model: "haiku"}

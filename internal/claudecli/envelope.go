@@ -126,7 +126,7 @@ func decodeEnvelope(stdout []byte) (json.RawMessage, error) {
 		return nil, &Error{Kind: KindMalformed, Detail: "data after the result object"}
 	}
 	if env.Type != "result" {
-		return nil, &Error{Kind: KindMalformed, Detail: fmt.Sprintf("unexpected type %q", env.Type)}
+		return nil, &Error{Kind: KindMalformed, Detail: truncate(fmt.Sprintf("unexpected type %q", env.Type), maxDetail)}
 	}
 	if env.IsError {
 		return nil, &Error{Kind: env.failureKind(), Status: env.APIErrorStatus, Detail: truncate(env.Result, maxDetail)}

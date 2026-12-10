@@ -85,7 +85,7 @@ func (c *Client) run(ctx context.Context, p Prompt) (json.RawMessage, error) {
 		cmd.Env = append(os.Environ(), c.extraEnv...)
 	}
 
-	runErr := cmd.Run()
+	runErr := runTree(cmd)
 	if runErr != nil {
 		// A deadline or cancellation kills the child, which then looks
 		// like any other failed exit. The context tells them apart.
@@ -115,13 +115,15 @@ func (c *Client) run(ctx context.Context, p Prompt) (json.RawMessage, error) {
 	if errors.As(envErr, &cliErr) && cliErr.Kind != KindMalformed {
 		return nil, cliErr
 	}
-	if envErr == nil {
-		return answer, nil
+	// Anything else is a failed run, even when an answer was printed: a
+	// process that reports failure is not taken at its word about success.
+	detail := fmt.Sprintf("exit code %d", exitErr.ExitCode())
+	if said := strings.TrimSpace(stderr.buf.String()); said != "" {
+		detail += ": " + said
+	} else if envErr == nil {
+		detail += " after printing an answer"
 	}
-	return nil, &Error{
-		Kind:   KindExit,
-		Detail: fmt.Sprintf("exit code %d: %s", exitErr.ExitCode(), truncate(strings.TrimSpace(stderr.buf.String()), maxDetail)),
-	}
+	return nil, &Error{Kind: KindExit, Detail: truncate(detail, maxDetail)}
 }
 
 // scriptExtensions are launchers that cannot be started as a process

@@ -14,7 +14,7 @@ import (
 // cannot be asserted portably here; it was checked by hand against the
 // process list (work log, D9).
 func TestLiveClaudeDeadline(t *testing.T) {
-	if os.Getenv("SKILLPATH_LIVE") == "" {
+	if os.Getenv("SKILLPATH_LIVE") != "1" {
 		t.Skip("set SKILLPATH_LIVE=1 to call the real claude CLI")
 	}
 	c := &Client{Bin: "claude", Model: "haiku"}
